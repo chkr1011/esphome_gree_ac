@@ -13,7 +13,14 @@ This component provides a comprehensive set of controls:
     *   Operation modes: Off, Heat, Cool, Dry, Fan only, Auto.
     *   Fan speeds: Auto, Min, Low, Medium, High, Max.
     *   Target temperature control (16-30°C).
-    *   Current temperature reporting.
+    *   Current temperature reporting (0.5°C resolution via `0x34` indoor report, with automatic 1°C fallback via `0x31`).
+*   **Sensor Entities** (when supported by the AC unit):
+    *   **Outdoor Temperature**: Ambient outdoor temperature (°C).
+    *   **Indoor Evaporator Temperature**: Indoor coil/evaporator temperature (0.5°C resolution, diagnostic).
+    *   **Outdoor Coil Temperature**: Outdoor condenser/coil temperature (diagnostic).
+    *   **Compressor Discharge Temperature**: Compressor discharge temperature (diagnostic).
+    *   **Compressor Frequency**: Reported compressor frequency in Hz (diagnostic).
+    *   **Model ID**: Diagnostic text sensor reporting the unit's Model ID.
 *   **Select Entities**:
     *   **Horizontal Swing**: Various positions and full swing.
     *   **Vertical Swing**: Extensive options for fixed positions and swing ranges.
