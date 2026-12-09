@@ -34,6 +34,8 @@ void GreeACCNT::setup()
     this->telemetry_query_stage_ = TelemetryQueryStage::Idle;
     this->has_indoor_report_ = false;
     this->last_indoor_report_received_ = 0;
+    this->has_outdoor_report_ = false;
+    this->last_outdoor_report_received_ = 0;
     /* allow immediate transmission of the first packet */
     this->last_packet_sent_ = millis() - protocol::TIME_REFRESH_PERIOD_MS - 1000;
 }
@@ -727,7 +729,6 @@ void GreeACCNT::handle_packet()
  */
 bool GreeACCNT::processUnitReport(const uint8_t *payload, size_t payload_len)
 {
-    (void) payload_len;
     bool hasChanged = false;
     bool modeChanged = false;
 
@@ -749,11 +750,20 @@ bool GreeACCNT::processUnitReport(const uint8_t *payload, size_t payload_len)
    
     uint8_t temset = (payload[protocol::REPORT_TEMP_SET_BYTE] & protocol::REPORT_TEMP_SET_MASK) >> protocol::REPORT_TEMP_SET_POS;
     hasChanged |= this->update_target_temperature((float)(temset + protocol::REPORT_TEMP_SET_OFF));
-    if (!this->is_indoor_report_fresh_(millis())) {
+    const uint32_t now = millis();
+    if (!this->is_indoor_report_fresh_(now)) {
         const uint8_t raw_act = payload[protocol::REPORT_TEMP_ACT_BYTE];
         if (raw_act > 0 && raw_act < protocol::REPORT_TEMP_RAW_MAX) {
             hasChanged |= this->update_current_temperature(
                 static_cast<float>(static_cast<int>(raw_act) - protocol::REPORT_TEMP_ACT_OFF));
+        }
+    }
+    if (!this->is_outdoor_report_fresh_(now) && payload_len > protocol::REPORT_TEMP_OUT_BYTE) {
+        const uint8_t raw_out = payload[protocol::REPORT_TEMP_OUT_BYTE];
+        if (raw_out > 0 && raw_out < protocol::REPORT_TEMP_RAW_MAX) {
+            this->update_sensor_(
+                this->outdoor_temperature_sensor_,
+                static_cast<float>(static_cast<int>(raw_out) - protocol::REPORT_TEMP_ACT_OFF));
         }
     }
 
@@ -863,12 +873,51 @@ void GreeACCNT::processIndoorReport(const uint8_t *payload, size_t payload_len)
             this->publish_state();
         }
     }
+
+    const uint8_t raw_evap = payload[protocol::INDOOR_TEMP_EVAP_BYTE];
+    if (raw_evap > 0 && raw_evap < protocol::REPORT_TEMP_RAW_MAX) {
+        float evap_temp = static_cast<float>(static_cast<int>(raw_evap) - protocol::REPORT_TEMP_ACT_OFF);
+        if ((payload[protocol::INDOOR_DFPOINT_BYTE] & protocol::INDOOR_TEMP_EVAP_HALF_MASK) != 0) {
+            evap_temp += 0.5f;
+        }
+        this->update_sensor_(this->indoor_evaporator_temperature_sensor_, evap_temp);
+    }
 }
 
 void GreeACCNT::processOutdoorReport(const uint8_t *payload, size_t payload_len)
 {
-    (void) payload;
-    (void) payload_len;
+    if (payload_len <= protocol::OUTDOOR_TEMP_DISCH_BYTE) {
+        ESP_LOGW(TAG, "Outdoor report packet too short (%u bytes)", static_cast<unsigned>(payload_len));
+        return;
+    }
+
+    this->has_outdoor_report_ = true;
+    this->last_outdoor_report_received_ = millis();
+
+    this->update_sensor_(
+        this->compressor_frequency_sensor_,
+        static_cast<float>(payload[protocol::OUTDOOR_COMP_FREQ_BYTE]));
+
+    const uint8_t raw_amb = payload[protocol::OUTDOOR_TEMP_AMB_BYTE];
+    if (raw_amb > 0 && raw_amb < protocol::REPORT_TEMP_RAW_MAX) {
+        this->update_sensor_(
+            this->outdoor_temperature_sensor_,
+            static_cast<float>(static_cast<int>(raw_amb) - protocol::REPORT_TEMP_ACT_OFF));
+    }
+
+    const uint8_t raw_coil = payload[protocol::OUTDOOR_TEMP_COIL_BYTE];
+    if (raw_coil > 0 && raw_coil < protocol::REPORT_TEMP_RAW_MAX) {
+        this->update_sensor_(
+            this->outdoor_coil_temperature_sensor_,
+            static_cast<float>(static_cast<int>(raw_coil) - protocol::REPORT_TEMP_ACT_OFF));
+    }
+
+    const uint8_t raw_disch = payload[protocol::OUTDOOR_TEMP_DISCH_BYTE];
+    if (raw_disch > 0 && raw_disch < protocol::REPORT_TEMP_RAW_MAX) {
+        this->update_sensor_(
+            this->compressor_discharge_temperature_sensor_,
+            static_cast<float>(static_cast<int>(raw_disch) - protocol::REPORT_TEMP_ACT_OFF));
+    }
 }
 
 climate::ClimateMode GreeACCNT::determine_mode(const uint8_t *payload)

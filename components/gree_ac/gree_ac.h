@@ -131,6 +131,12 @@ class GreeAC : public Component, public uart::UARTDevice, public climate::Climat
 
         void set_model_id_text_sensor(text_sensor::TextSensor *model_id_text_sensor);
 
+        void set_indoor_evaporator_temperature_sensor(sensor::Sensor *sensor);
+        void set_outdoor_temperature_sensor(sensor::Sensor *sensor);
+        void set_outdoor_coil_temperature_sensor(sensor::Sensor *sensor);
+        void set_compressor_discharge_temperature_sensor(sensor::Sensor *sensor);
+        void set_compressor_frequency_sensor(sensor::Sensor *sensor);
+
         void setup() override;
         void loop() override;
         void dump_config() override;
@@ -156,6 +162,12 @@ class GreeAC : public Component, public uart::UARTDevice, public climate::Climat
         select::Select *quiet_select_            = nullptr; /* Select for quiet mode */
 
         text_sensor::TextSensor *model_id_text_sensor_ = nullptr; /* Text sensor for Model ID */
+
+        sensor::Sensor *indoor_evaporator_temperature_sensor_ = nullptr;
+        sensor::Sensor *outdoor_temperature_sensor_ = nullptr;
+        sensor::Sensor *outdoor_coil_temperature_sensor_ = nullptr;
+        sensor::Sensor *compressor_discharge_temperature_sensor_ = nullptr;
+        sensor::Sensor *compressor_frequency_sensor_ = nullptr;
 
         VerticalSwing vertical_swing_state_{VerticalSwing::Unset};
         HorizontalSwing horizontal_swing_state_{HorizontalSwing::Unset};
@@ -187,6 +199,7 @@ class GreeAC : public Component, public uart::UARTDevice, public climate::Climat
 
         bool update_current_temperature(float temperature);
         bool update_target_temperature(float temperature);
+        bool update_sensor_(sensor::Sensor *sensor, float value);
 
         bool update_swing_horizontal(HorizontalSwing swing);
         bool update_swing_vertical(VerticalSwing swing);

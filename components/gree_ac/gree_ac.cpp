@@ -151,6 +151,16 @@ bool GreeAC::update_target_temperature(float temperature)
     return true;
 }
 
+bool GreeAC::update_sensor_(sensor::Sensor *sensor, float value)
+{
+    if (sensor == nullptr)
+        return false;
+    if (sensor->has_state() && sensor->get_raw_state() == value)
+        return false;
+    sensor->publish_state(value);
+    return true;
+}
+
 bool GreeAC::update_fan_mode(FanMode fan_mode)
 {
     if (fan_mode == FanMode::Min || fan_mode == FanMode::Max) {
@@ -584,6 +594,31 @@ void GreeAC::set_quiet_select(select::Select *quiet_select)
 void GreeAC::set_model_id_text_sensor(text_sensor::TextSensor *model_id_text_sensor)
 {
     this->model_id_text_sensor_ = model_id_text_sensor;
+}
+
+void GreeAC::set_indoor_evaporator_temperature_sensor(sensor::Sensor *sensor)
+{
+    this->indoor_evaporator_temperature_sensor_ = sensor;
+}
+
+void GreeAC::set_outdoor_temperature_sensor(sensor::Sensor *sensor)
+{
+    this->outdoor_temperature_sensor_ = sensor;
+}
+
+void GreeAC::set_outdoor_coil_temperature_sensor(sensor::Sensor *sensor)
+{
+    this->outdoor_coil_temperature_sensor_ = sensor;
+}
+
+void GreeAC::set_compressor_discharge_temperature_sensor(sensor::Sensor *sensor)
+{
+    this->compressor_discharge_temperature_sensor_ = sensor;
+}
+
+void GreeAC::set_compressor_frequency_sensor(sensor::Sensor *sensor)
+{
+    this->compressor_frequency_sensor_ = sensor;
 }
 
 /*

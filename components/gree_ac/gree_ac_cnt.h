@@ -223,10 +223,16 @@ class GreeACCNT : public GreeAC {
         TelemetryQueryStage telemetry_query_stage_ = TelemetryQueryStage::Idle;
         bool has_indoor_report_ = false;
         uint32_t last_indoor_report_received_ = 0;
+        bool has_outdoor_report_ = false;
+        uint32_t last_outdoor_report_received_ = 0;
 
         bool is_indoor_report_fresh_(uint32_t now) const {
             return this->has_indoor_report_ &&
                    (now - this->last_indoor_report_received_) < protocol::TIME_INDOOR_REPORT_TIMEOUT_MS;
+        }
+        bool is_outdoor_report_fresh_(uint32_t now) const {
+            return this->has_outdoor_report_ &&
+                   (now - this->last_outdoor_report_received_) < protocol::TIME_OUTDOOR_REPORT_TIMEOUT_MS;
         }
 
         climate::ClimateMode mode_internal_;
