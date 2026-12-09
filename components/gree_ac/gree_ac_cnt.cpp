@@ -13,7 +13,12 @@ namespace CNT {
 
 static const char *const TAG = "gree_ac.serial";
 
-static const uint8_t ALLOWED_PACKETS[] = {protocol::CMD_IN_UNIT_REPORT, protocol::CMD_IN_MODEL_ID};
+static const uint8_t ALLOWED_PACKETS[] = {
+    protocol::CMD_IN_UNIT_REPORT,
+    protocol::CMD_IN_INDOOR_REPORT,
+    protocol::CMD_IN_OUTDOOR_REPORT,
+    protocol::CMD_IN_MODEL_ID,
+};
 
 void GreeACCNT::setup()
 {
@@ -23,8 +28,10 @@ void GreeACCNT::setup()
     this->startup_special_sent_ = false;
     this->mac_packets_pending_ = 3;
     this->last_mac_sequence_millis_ = 0;
-    this->last_sync_time_sent_ = millis() - 10000;
+    this->last_telemetry_query_sent_ = millis() - protocol::TIME_TELEMETRY_QUERY_PERIOD_MS;
     this->last_packet_duration_ms_ = 0;
+    this->waiting_telemetry_response_ = false;
+    this->telemetry_query_stage_ = TelemetryQueryStage::Idle;
     /* allow immediate transmission of the first packet */
     this->last_packet_sent_ = millis() - protocol::TIME_REFRESH_PERIOD_MS - 1000;
 }
@@ -44,6 +51,7 @@ void GreeACCNT::loop()
 
         /* mark that we have received a response (even if it might be invalid) */
         this->wait_response_ = false;
+        this->waiting_telemetry_response_ = false;
 
         if (verify_packet())  /* Verify length, header, counter and checksum */
         {
@@ -65,9 +73,31 @@ void GreeACCNT::loop()
         this->serialProcess_.state = STATE_WAIT_SYNC;
     }
 
+    /* Check if we are still waiting for a response from the AC unit */
+    if (this->wait_response_)
+    {
+        const unsigned long timeout = this->waiting_telemetry_response_
+            ? protocol::TIME_QUERY_RESPONSE_TIMEOUT_MS
+            : protocol::TIME_WAIT_RESPONSE_TIMEOUT_MS;
+        if (now - this->last_packet_sent_ >= timeout)
+        {
+            if (this->waiting_telemetry_response_)
+            {
+                ESP_LOGD(TAG, "Timed out waiting for telemetry response from AC unit");
+            }
+            else
+            {
+                ESP_LOGW(TAG, "Timed out waiting for response from AC unit");
+            }
+            this->wait_response_ = false;
+            this->waiting_telemetry_response_ = false;
+        }
+    }
+
     /* we will send a packet to the AC as a response to indicate changes */
     /* Check for 330ms gap since last packet finished transmission */
-    if (now - this->last_packet_sent_ >= (protocol::TIME_REFRESH_PERIOD_MS + this->last_packet_duration_ms_))
+    if (!this->wait_response_ &&
+        now - this->last_packet_sent_ >= (protocol::TIME_REFRESH_PERIOD_MS + this->last_packet_duration_ms_))
     {
         if (!this->startup_special_sent_)
         {
@@ -82,9 +112,20 @@ void GreeACCNT::loop()
                 this->last_mac_sequence_millis_ = now;
             }
         }
-        else if (now - this->last_sync_time_sent_ >= 10000)
+        else if (this->update_ != ACUpdate::NoUpdate)
         {
-            send_sync_time_packet();
+            send_params_set_packet();
+        }
+        else if (this->telemetry_query_stage_ == TelemetryQueryStage::Outdoor)
+        {
+            this->telemetry_query_stage_ = TelemetryQueryStage::Idle;
+            send_report_query_packet(protocol::REPORT_QUERY_SEL_OUTDOOR);
+        }
+        else if (now - this->last_telemetry_query_sent_ >= protocol::TIME_TELEMETRY_QUERY_PERIOD_MS)
+        {
+            this->last_telemetry_query_sent_ = now;
+            this->telemetry_query_stage_ = TelemetryQueryStage::Outdoor;
+            send_report_query_packet(protocol::REPORT_QUERY_SEL_INDOOR);
         }
         else if (now - this->last_mac_sequence_millis_ >= protocol::TIME_MAC_CYCLE_PERIOD_MS)
         {
@@ -239,20 +280,6 @@ void GreeACCNT::send_special_startup_packet()
  */
 void GreeACCNT::send_params_set_packet()
 {
-    if (this->wait_response_)
-    {
-        if (millis() - this->last_packet_sent_ < protocol::TIME_WAIT_RESPONSE_TIMEOUT_MS)
-        {
-            /* waiting for report to come */
-            return;
-        }
-        else
-        {
-            ESP_LOGW(TAG, "Timed out waiting for response from AC unit");
-            this->wait_response_ = false;
-        }
-    }
-
     uint8_t full_packet[protocol::SET_PACKET_LEN + 5] = {};
     full_packet[0] = protocol::SYNC;
     full_packet[1] = protocol::SYNC;
@@ -508,6 +535,7 @@ void GreeACCNT::send_params_set_packet()
     finalize_checksum_(full_packet, sizeof(full_packet));
 
     this->wait_response_ = true;
+    this->waiting_telemetry_response_ = false;
     transmit_packet(full_packet, sizeof(full_packet));
 
     /* update setting state-machine */
@@ -550,22 +578,23 @@ void GreeACCNT::send_mac_report_packet()
     transmit_packet(full_packet, 16);
 }
 
-void GreeACCNT::send_sync_time_packet()
+void GreeACCNT::send_report_query_packet(uint8_t primary_selector, uint8_t secondary_selector)
 {
-    uint8_t full_packet[17];
+    uint8_t full_packet[protocol::REPORT_QUERY_FRAME_LEN] = {};
     full_packet[0] = protocol::SYNC;
     full_packet[1] = protocol::SYNC;
-    full_packet[2] = 0x0E; // Length
-    full_packet[3] = protocol::CMD_OUT_SYNC_TIME;
-    full_packet[4] = 0x04;
-    memset(&full_packet[5], 0, 10);
-    full_packet[15] = 0x7E;
+    full_packet[2] = protocol::REPORT_QUERY_LEN;
+    full_packet[3] = protocol::CMD_OUT_REPORT_QUERY;
+    full_packet[4] = primary_selector;
+    full_packet[14] = secondary_selector;
+    full_packet[26] = protocol::REPORT_QUERY_MODULE_ONLINE;
 
     finalize_checksum_(full_packet, sizeof(full_packet));
 
-    ESP_LOGD(TAG, "Sending sync time packet");
-    transmit_packet(full_packet, 17);
-    this->last_sync_time_sent_ = millis();
+    ESP_LOGD(TAG, "Sending report query packet (primary=0x%02X, secondary=0x%02X)", primary_selector, secondary_selector);
+    this->wait_response_ = true;
+    this->waiting_telemetry_response_ = true;
+    transmit_packet(full_packet, sizeof(full_packet));
 }
 
 /*
@@ -628,21 +657,23 @@ bool GreeACCNT::verify_packet()
 
 void GreeACCNT::handle_packet()
 {
-    if (this->serialProcess_.data[3] == protocol::CMD_IN_UNIT_REPORT)
+    const uint8_t cmd = this->serialProcess_.data[3];
+    const uint8_t *payload = &this->serialProcess_.data[4];
+    const size_t payload_len = this->serialProcess_.size - 5;
+
+    if (cmd == protocol::CMD_IN_UNIT_REPORT)
     {
         if (this->update_ != ACUpdate::NoUpdate) {
             return;
         }
 
-        if (this->serialProcess_.size < 5 + protocol::REPORT_TEMP_ACT_BYTE + 1) {
+        if (payload_len <= protocol::REPORT_TEMP_ACT_BYTE) {
             ESP_LOGW(TAG, "Unit report packet too short");
             return;
         }
 
-        const uint8_t *payload = &this->serialProcess_.data[4];
-
         /* now process the data */
-        bool hasChanged = this->processUnitReport(payload);
+        bool hasChanged = this->processUnitReport(payload, payload_len);
 
         if (hasChanged || reqmodechange)
         {
@@ -651,7 +682,15 @@ void GreeACCNT::handle_packet()
             reqmodechange = false;
         }
     }
-    else if (this->serialProcess_.data[3] == protocol::CMD_IN_MODEL_ID)
+    else if (cmd == protocol::CMD_IN_INDOOR_REPORT)
+    {
+        this->processIndoorReport(payload, payload_len);
+    }
+    else if (cmd == protocol::CMD_IN_OUTDOOR_REPORT)
+    {
+        this->processOutdoorReport(payload, payload_len);
+    }
+    else if (cmd == protocol::CMD_IN_MODEL_ID)
     {
         if (this->serialProcess_.size < 7) {
             ESP_LOGW(TAG, "Model ID packet too short");
@@ -684,8 +723,9 @@ void GreeACCNT::handle_packet()
 /*
  * This decodes frame recieved from AC Unit
  */
-bool GreeACCNT::processUnitReport(const uint8_t *payload)
+bool GreeACCNT::processUnitReport(const uint8_t *payload, size_t payload_len)
 {
+    (void) payload_len;
     bool hasChanged = false;
     bool modeChanged = false;
 
@@ -793,6 +833,18 @@ bool GreeACCNT::processUnitReport(const uint8_t *payload)
     hasChanged |= this->update_fan_mode(determine_fan_mode(payload));
 
     return hasChanged;
+}
+
+void GreeACCNT::processIndoorReport(const uint8_t *payload, size_t payload_len)
+{
+    (void) payload;
+    (void) payload_len;
+}
+
+void GreeACCNT::processOutdoorReport(const uint8_t *payload, size_t payload_len)
+{
+    (void) payload;
+    (void) payload_len;
 }
 
 climate::ClimateMode GreeACCNT::determine_mode(const uint8_t *payload)
