@@ -231,6 +231,7 @@ class GreeAC : public Component, public uart::UARTDevice, public climate::Climat
         static const uint8_t MIN_TEMPERATURE;
         static const uint8_t MAX_TEMPERATURE;
         static const float TEMPERATURE_STEP;
+        static const float CURRENT_TEMPERATURE_STEP;
         static const float TEMPERATURE_TOLERANCE;
         static const uint8_t TEMPERATURE_THRESHOLD;
         static const uint8_t DATA_MAX;

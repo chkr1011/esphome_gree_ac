@@ -32,6 +32,8 @@ void GreeACCNT::setup()
     this->last_packet_duration_ms_ = 0;
     this->waiting_telemetry_response_ = false;
     this->telemetry_query_stage_ = TelemetryQueryStage::Idle;
+    this->has_indoor_report_ = false;
+    this->last_indoor_report_received_ = 0;
     /* allow immediate transmission of the first packet */
     this->last_packet_sent_ = millis() - protocol::TIME_REFRESH_PERIOD_MS - 1000;
 }
@@ -747,7 +749,13 @@ bool GreeACCNT::processUnitReport(const uint8_t *payload, size_t payload_len)
    
     uint8_t temset = (payload[protocol::REPORT_TEMP_SET_BYTE] & protocol::REPORT_TEMP_SET_MASK) >> protocol::REPORT_TEMP_SET_POS;
     hasChanged |= this->update_target_temperature((float)(temset + protocol::REPORT_TEMP_SET_OFF));
-    hasChanged |= this->update_current_temperature((float)(payload[protocol::REPORT_TEMP_ACT_BYTE] - protocol::REPORT_TEMP_ACT_OFF));
+    if (!this->is_indoor_report_fresh_(millis())) {
+        const uint8_t raw_act = payload[protocol::REPORT_TEMP_ACT_BYTE];
+        if (raw_act > 0 && raw_act < protocol::REPORT_TEMP_RAW_MAX) {
+            hasChanged |= this->update_current_temperature(
+                static_cast<float>(static_cast<int>(raw_act) - protocol::REPORT_TEMP_ACT_OFF));
+        }
+    }
 
     VerticalSwing verticalSwing = determine_vertical_swing(payload);
     hasChanged |= this->update_swing_vertical(verticalSwing);
@@ -837,8 +845,24 @@ bool GreeACCNT::processUnitReport(const uint8_t *payload, size_t payload_len)
 
 void GreeACCNT::processIndoorReport(const uint8_t *payload, size_t payload_len)
 {
-    (void) payload;
-    (void) payload_len;
+    if (payload_len <= protocol::INDOOR_TEMP_EVAP_BYTE) {
+        ESP_LOGW(TAG, "Indoor report packet too short (%u bytes)", static_cast<unsigned>(payload_len));
+        return;
+    }
+
+    const uint8_t raw_act = payload[protocol::INDOOR_TEMP_ACT_BYTE];
+    if (raw_act > 0 && raw_act < protocol::REPORT_TEMP_RAW_MAX) {
+        float current_temp = static_cast<float>(static_cast<int>(raw_act) - protocol::REPORT_TEMP_ACT_OFF);
+        if ((payload[protocol::INDOOR_DFPOINT_BYTE] & protocol::INDOOR_TEMP_ACT_HALF_MASK) != 0) {
+            current_temp += 0.5f;
+        }
+        this->has_indoor_report_ = true;
+        this->last_indoor_report_received_ = millis();
+        if (this->update_current_temperature(current_temp)) {
+            ESP_LOGD(TAG, "Updated current temperature from 0x34 report: %.1f °C", current_temp);
+            this->publish_state();
+        }
+    }
 }
 
 void GreeACCNT::processOutdoorReport(const uint8_t *payload, size_t payload_len)

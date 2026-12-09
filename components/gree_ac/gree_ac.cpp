@@ -13,7 +13,8 @@ const char *const GreeAC::VERSION = "0.0.1";
 const uint16_t GreeAC::READ_TIMEOUT = 100;
 const uint8_t GreeAC::MIN_TEMPERATURE = 16;
 const uint8_t GreeAC::MAX_TEMPERATURE = 30;
-const float GreeAC::TEMPERATURE_STEP = 1.0;
+const float GreeAC::TEMPERATURE_STEP = 1.0f;
+const float GreeAC::CURRENT_TEMPERATURE_STEP = 0.5f;
 const float GreeAC::TEMPERATURE_TOLERANCE = 2;
 const uint8_t GreeAC::TEMPERATURE_THRESHOLD = 100;
 const uint8_t GreeAC::DATA_MAX = sizeof(SerialProcess_t::data);
@@ -25,7 +26,8 @@ climate::ClimateTraits GreeAC::traits()
     traits.add_feature_flags(climate::CLIMATE_SUPPORTS_CURRENT_TEMPERATURE);
     traits.set_visual_min_temperature(MIN_TEMPERATURE);
     traits.set_visual_max_temperature(MAX_TEMPERATURE);
-    traits.set_visual_temperature_step(TEMPERATURE_STEP);
+    traits.set_visual_target_temperature_step(TEMPERATURE_STEP);
+    traits.set_visual_current_temperature_step(CURRENT_TEMPERATURE_STEP);
 
     traits.set_supported_modes({climate::CLIMATE_MODE_OFF, climate::CLIMATE_MODE_AUTO, climate::CLIMATE_MODE_COOL,
                                 climate::CLIMATE_MODE_HEAT, climate::CLIMATE_MODE_FAN_ONLY, climate::CLIMATE_MODE_DRY});
@@ -123,8 +125,8 @@ void GreeAC::loop()
 
 bool GreeAC::update_current_temperature(float temperature)
 {
-    if (temperature > TEMPERATURE_THRESHOLD) {
-        ESP_LOGW(TAG, "Received out of range inside temperature: %f", temperature);
+    if (temperature > TEMPERATURE_THRESHOLD || temperature < -40.0f) {
+        ESP_LOGW(TAG, "Received out of range inside temperature: %.1f", temperature);
         return false;
     }
 
