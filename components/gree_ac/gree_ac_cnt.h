@@ -268,7 +268,6 @@ class GreeACCNT : public GreeAC {
 
         bool determine_light(const uint8_t *payload);
         bool determine_ionizer(const uint8_t *payload);
-        bool determine_beeper(const uint8_t *payload);
         bool determine_sleep(const uint8_t *payload);
         bool determine_xfan(const uint8_t *payload);
         bool determine_powersave(const uint8_t *payload);

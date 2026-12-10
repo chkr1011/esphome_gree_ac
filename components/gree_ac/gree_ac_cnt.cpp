@@ -841,7 +841,6 @@ bool GreeACCNT::processUnitReport(const uint8_t *payload, size_t payload_len)
 
     hasChanged |= this->update_display_unit(determine_display_unit(payload));
     hasChanged |= this->update_ionizer(determine_ionizer(payload));
-    hasChanged |= this->update_beeper(determine_beeper(payload));
     hasChanged |= this->update_sleep(determine_sleep(payload));
     hasChanged |= this->update_xfan(determine_xfan(payload));
     hasChanged |= this->update_powersave(determine_powersave(payload));
@@ -1072,10 +1071,6 @@ bool GreeACCNT::determine_ionizer(const uint8_t *payload){
     return ionizer1 || ionizer2;
 }
 
-bool GreeACCNT::determine_beeper(const uint8_t *payload){
-    return (payload[protocol::REPORT_BEEPER_BYTE] & protocol::REPORT_BEEPER_MASK) == 0;
-}
-
 bool GreeACCNT::determine_sleep(const uint8_t *payload){
     return (payload[protocol::REPORT_SLEEP_BYTE] & protocol::REPORT_SLEEP_MASK) != 0;
 }
@@ -1190,12 +1185,7 @@ void GreeACCNT::on_ionizer_change(bool ionizer)
 
 void GreeACCNT::on_beeper_change(bool beeper)
 {
-    if (this->state_ != ACState::Ready)
-        return;
-
-    ESP_LOGD(TAG, "Setting beeper");
-
-    this->mark_for_update_();
+    ESP_LOGD(TAG, "Setting beeper to %s", beeper ? "ON" : "OFF");
     this->beeper_state_ = beeper;
 }
 

@@ -47,9 +47,14 @@ void GreeAC::setup()
     this->last_packet_sent_ = millis();
     this->light_mode_ = LightMode::Auto;
     this->light_state_ = false;
+    this->beeper_state_ = false;
 
     if (this->light_select_ != nullptr) {
         this->light_select_->publish_state(static_cast<size_t>(this->light_mode_));
+    }
+
+    if (this->beeper_switch_ != nullptr) {
+        this->beeper_switch_->publish_state(this->beeper_state_);
     }
 
     if (this->enable_tx_switch_ != nullptr) {
@@ -303,20 +308,6 @@ bool GreeAC::update_ionizer(bool ionizer)
     if (this->ionizer_switch_ != nullptr)
     {
         this->ionizer_switch_->publish_state(this->ionizer_state_);
-    }
-    return true;
-}
-
-bool GreeAC::update_beeper(bool beeper)
-{
-    if (this->beeper_state_ == beeper)
-        return false;
-
-    this->beeper_state_ = beeper;
-
-    if (this->beeper_switch_ != nullptr)
-    {
-        this->beeper_switch_->publish_state(this->beeper_state_);
     }
     return true;
 }

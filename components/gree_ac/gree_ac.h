@@ -177,14 +177,14 @@ class GreeAC : public Component, public uart::UARTDevice, public climate::Climat
         QuietMode quiet_state_{QuietMode::Unset};
         LightMode light_mode_{LightMode::Auto};
 
-        bool light_state_;
-        bool ionizer_state_;
-        bool beeper_state_;
-        bool sleep_state_;
-        bool xfan_state_;
-        bool powersave_state_;
-        bool turbo_state_;
-        bool ifeel_state_;
+        bool light_state_{false};
+        bool ionizer_state_{false};
+        bool beeper_state_{false};
+        bool sleep_state_{false};
+        bool xfan_state_{false};
+        bool powersave_state_{false};
+        bool turbo_state_{false};
+        bool ifeel_state_{false};
 
         SerialProcess_t serialProcess_;
 
@@ -210,7 +210,6 @@ class GreeAC : public Component, public uart::UARTDevice, public climate::Climat
         bool update_fan_mode(FanMode fan_mode);
         bool update_light(bool light);
         bool update_ionizer(bool ionizer);
-        bool update_beeper(bool beeper);
         bool update_sleep(bool sleep);
         bool update_xfan(bool xfan);
         bool update_powersave(bool powersave);
