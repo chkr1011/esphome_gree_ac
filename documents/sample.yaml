@@ -48,6 +48,12 @@ external_components:
     components: [gree_ac]
     refresh: 0s
 
+# Optional: feed an external room temperature sensor from Home Assistant into I-Feel
+# sensor:
+#   - platform: homeassistant
+#     id: room_temperature
+#     entity_id: sensor.living_room_temperature
+
 climate:
   - platform: gree_ac
-    
+    # ifeel_temperature_sensor: room_temperature

@@ -20,6 +20,7 @@ This component provides a comprehensive set of controls:
     *   **Indoor Evaporator Temperature**: Indoor coil/evaporator temperature (0.5°C resolution, diagnostic).
     *   **Outdoor Coil Temperature**: Outdoor condenser/coil temperature (diagnostic).
     *   **Compressor Discharge Temperature**: Compressor discharge temperature (diagnostic).
+    *   **I-Feel Temperature**: Remote/I-Feel temperature currently latched by the AC unit (diagnostic).
     *   **Model ID**: Diagnostic text sensor reporting the unit's Model ID.
 *   **Select Entities**:
     *   **Horizontal Swing**: Various positions and full swing.
@@ -35,7 +36,7 @@ This component provides a comprehensive set of controls:
     *   **X-Fan**: Keeps the fan running after cooling to dry the coil.
     *   **Powersave**: Enable/disable power-saving mode.
     *   **Turbo**: Force maximum cooling/heating.
-    *   **I-Feel**: Use the remote's temperature sensor (if supported).
+    *   **I-Feel**: Use an external temperature sensor (via optional `ifeel_temperature_sensor` or the physical remote) for AC temperature control. When `ifeel_temperature_sensor` is configured and I-Feel is enabled, readings are pushed silently over UART (`0x40`/`0xCF`) on change and every 60 seconds.
 *   **Packet logging**:
     * Toggle the **Dump packets** diagnostic switch to log every sent and received UART packet at `INFO` level (no `VERBOSE` build required).
 
@@ -122,8 +123,16 @@ external_components:
     components: [gree_ac]
     refresh: 0s
 
+# Optional: feed an external room temperature sensor from Home Assistant into I-Feel
+# sensor:
+#   - platform: homeassistant
+#     id: room_temperature
+#     entity_id: sensor.living_room_temperature
+
 climate:
   - platform: gree_ac
+    # Optional: push external room temperature when the I-Feel switch is enabled
+    # ifeel_temperature_sensor: room_temperature
 ```
 
 ## Credits & Shoutouts
