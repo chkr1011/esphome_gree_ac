@@ -612,11 +612,6 @@ void GreeAC::set_compressor_discharge_temperature_sensor(sensor::Sensor *sensor)
     this->compressor_discharge_temperature_sensor_ = sensor;
 }
 
-void GreeAC::set_compressor_frequency_sensor(sensor::Sensor *sensor)
-{
-    this->compressor_frequency_sensor_ = sensor;
-}
-
 /*
  * Debugging
  */

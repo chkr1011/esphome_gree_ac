@@ -900,10 +900,6 @@ void GreeACCNT::processOutdoorReport(const uint8_t *payload, size_t payload_len)
     this->has_outdoor_report_ = true;
     this->last_outdoor_report_received_ = millis();
 
-    this->update_sensor_(
-        this->compressor_frequency_sensor_,
-        static_cast<float>(payload[protocol::OUTDOOR_COMP_FREQ_BYTE]));
-
     const uint8_t raw_amb = payload[protocol::OUTDOOR_TEMP_AMB_BYTE];
     if (raw_amb > 0 && raw_amb < protocol::REPORT_TEMP_RAW_MAX) {
         this->update_sensor_(

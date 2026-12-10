@@ -5,9 +5,7 @@ from esphome.const import (
     CONF_ENTITY_CATEGORY,
     ENTITY_CATEGORY_DIAGNOSTIC,
     UNIT_CELSIUS,
-    UNIT_HERTZ,
     DEVICE_CLASS_TEMPERATURE,
-    DEVICE_CLASS_FREQUENCY,
     STATE_CLASS_MEASUREMENT,
 )
 import esphome.codegen as cg
@@ -57,7 +55,6 @@ CONF_INDOOR_EVAPORATOR_TEMP_SENSOR      = "indoor_evaporator_temperature_sensor"
 CONF_OUTDOOR_TEMP_SENSOR                = "outdoor_temperature_sensor"
 CONF_OUTDOOR_COIL_TEMP_SENSOR           = "outdoor_coil_temperature_sensor"
 CONF_COMPRESSOR_DISCHARGE_TEMP_SENSOR   = "compressor_discharge_temperature_sensor"
-CONF_COMPRESSOR_FREQUENCY_SENSOR        = "compressor_frequency_sensor"
 
 QUIET_OPTIONS = [
     "Off",
@@ -131,7 +128,6 @@ SCHEMA = climate.climate_schema(climate.Climate).extend(
         cv.GenerateID(CONF_OUTDOOR_TEMP_SENSOR): cv.declare_id(sensor.Sensor),
         cv.GenerateID(CONF_OUTDOOR_COIL_TEMP_SENSOR): cv.declare_id(sensor.Sensor),
         cv.GenerateID(CONF_COMPRESSOR_DISCHARGE_TEMP_SENSOR): cv.declare_id(sensor.Sensor),
-        cv.GenerateID(CONF_COMPRESSOR_FREQUENCY_SENSOR): cv.declare_id(sensor.Sensor),
     }
 ).extend(uart.UART_DEVICE_SCHEMA)
 
@@ -288,16 +284,6 @@ async def to_code(config):
             0,
             DEVICE_CLASS_TEMPERATURE,
             "mdi:thermometer-high",
-            ENTITY_CATEGORY_DIAGNOSTIC,
-        ),
-        (
-            CONF_COMPRESSOR_FREQUENCY_SENSOR,
-            "Compressor frequency",
-            "set_compressor_frequency_sensor",
-            UNIT_HERTZ,
-            0,
-            DEVICE_CLASS_FREQUENCY,
-            "mdi:sine-wave",
             ENTITY_CATEGORY_DIAGNOSTIC,
         ),
     ]

@@ -93,7 +93,6 @@ namespace protocol {
     static const uint8_t INDOOR_CPS_TEMP_POS       = 1;
 
     /* 0x35 outdoor report payload fields */
-    static const uint8_t OUTDOOR_COMP_FREQ_BYTE    = 5;
     static const uint8_t OUTDOOR_TEMP_AMB_BYTE     = 13;
     static const uint8_t OUTDOOR_TEMP_COIL_BYTE    = 14;
     static const uint8_t OUTDOOR_TEMP_DISCH_BYTE   = 15;

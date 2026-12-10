@@ -20,7 +20,6 @@ This component provides a comprehensive set of controls:
     *   **Indoor Evaporator Temperature**: Indoor coil/evaporator temperature (0.5°C resolution, diagnostic).
     *   **Outdoor Coil Temperature**: Outdoor condenser/coil temperature (diagnostic).
     *   **Compressor Discharge Temperature**: Compressor discharge temperature (diagnostic).
-    *   **Compressor Frequency**: Reported compressor frequency in Hz (diagnostic).
     *   **Model ID**: Diagnostic text sensor reporting the unit's Model ID.
 *   **Select Entities**:
     *   **Horizontal Swing**: Various positions and full swing.
