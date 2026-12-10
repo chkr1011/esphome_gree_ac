@@ -52,6 +52,7 @@ CONF_QUIET_SELECT               = "quiet_select"
 
 CONF_MODEL_ID_TEXT_SENSOR               = "model_id_text_sensor"
 
+CONF_INDOOR_RAW_TEMP_SENSOR             = "indoor_raw_temperature_sensor"
 CONF_INDOOR_EVAPORATOR_TEMP_SENSOR      = "indoor_evaporator_temperature_sensor"
 CONF_OUTDOOR_TEMP_SENSOR                = "outdoor_temperature_sensor"
 CONF_OUTDOOR_COIL_TEMP_SENSOR           = "outdoor_coil_temperature_sensor"
@@ -125,6 +126,7 @@ SCHEMA = climate.climate_schema(climate.Climate).extend(
         cv.GenerateID(CONF_DUMP_PACKETS_SWITCH): cv.declare_id(GreeACSwitch),
         cv.GenerateID(CONF_QUIET_SELECT): cv.declare_id(GreeACSelect),
         cv.GenerateID(CONF_MODEL_ID_TEXT_SENSOR): cv.declare_id(text_sensor.TextSensor),
+        cv.GenerateID(CONF_INDOOR_RAW_TEMP_SENSOR): cv.declare_id(sensor.Sensor),
         cv.GenerateID(CONF_INDOOR_EVAPORATOR_TEMP_SENSOR): cv.declare_id(sensor.Sensor),
         cv.GenerateID(CONF_OUTDOOR_TEMP_SENSOR): cv.declare_id(sensor.Sensor),
         cv.GenerateID(CONF_OUTDOOR_COIL_TEMP_SENSOR): cv.declare_id(sensor.Sensor),
@@ -238,6 +240,16 @@ async def to_code(config):
     cg.add(var.set_model_id_text_sensor(ts_var))
 
     sensors = [
+        (
+            CONF_INDOOR_RAW_TEMP_SENSOR,
+            "Indoor raw temperature",
+            "set_indoor_raw_temperature_sensor",
+            UNIT_CELSIUS,
+            1,
+            DEVICE_CLASS_TEMPERATURE,
+            "mdi:thermometer",
+            ENTITY_CATEGORY_DIAGNOSTIC,
+        ),
         (
             CONF_INDOOR_EVAPORATOR_TEMP_SENSOR,
             "Indoor evaporator temperature",

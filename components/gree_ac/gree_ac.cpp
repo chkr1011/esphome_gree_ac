@@ -587,6 +587,11 @@ void GreeAC::set_model_id_text_sensor(text_sensor::TextSensor *model_id_text_sen
     this->model_id_text_sensor_ = model_id_text_sensor;
 }
 
+void GreeAC::set_indoor_raw_temperature_sensor(sensor::Sensor *sensor)
+{
+    this->indoor_raw_temperature_sensor_ = sensor;
+}
+
 void GreeAC::set_indoor_evaporator_temperature_sensor(sensor::Sensor *sensor)
 {
     this->indoor_evaporator_temperature_sensor_ = sensor;

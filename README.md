@@ -16,6 +16,7 @@ This component provides a comprehensive set of controls:
     *   Current temperature reporting (0.5°C resolution via `0x34` indoor report, with automatic 1°C fallback via `0x31`).
 *   **Sensor Entities** (when supported by the AC unit):
     *   **Outdoor Temperature**: Ambient outdoor temperature (°C).
+    *   **Indoor Raw Temperature**: Uncompensated indoor temperature sensor reading (0.5°C resolution, diagnostic).
     *   **Indoor Evaporator Temperature**: Indoor coil/evaporator temperature (0.5°C resolution, diagnostic).
     *   **Outdoor Coil Temperature**: Outdoor condenser/coil temperature (diagnostic).
     *   **Compressor Discharge Temperature**: Compressor discharge temperature (diagnostic).

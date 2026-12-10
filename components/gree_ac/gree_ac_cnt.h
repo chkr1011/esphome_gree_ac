@@ -88,6 +88,9 @@ namespace protocol {
     static const uint8_t INDOOR_TEMP_EVAP_HALF_MASK = 0b00100000;
     static const uint8_t INDOOR_TEMP_ACT_BYTE      = 8;
     static const uint8_t INDOOR_TEMP_EVAP_BYTE     = 10;
+    static const uint8_t INDOOR_CPS_TEMP_BYTE      = 11;
+    static const uint8_t INDOOR_CPS_TEMP_MASK      = 0b00011110;
+    static const uint8_t INDOOR_CPS_TEMP_POS       = 1;
 
     /* 0x35 outdoor report payload fields */
     static const uint8_t OUTDOOR_COMP_FREQ_BYTE    = 5;

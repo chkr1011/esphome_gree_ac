@@ -131,6 +131,7 @@ class GreeAC : public Component, public uart::UARTDevice, public climate::Climat
 
         void set_model_id_text_sensor(text_sensor::TextSensor *model_id_text_sensor);
 
+        void set_indoor_raw_temperature_sensor(sensor::Sensor *sensor);
         void set_indoor_evaporator_temperature_sensor(sensor::Sensor *sensor);
         void set_outdoor_temperature_sensor(sensor::Sensor *sensor);
         void set_outdoor_coil_temperature_sensor(sensor::Sensor *sensor);
@@ -163,6 +164,7 @@ class GreeAC : public Component, public uart::UARTDevice, public climate::Climat
 
         text_sensor::TextSensor *model_id_text_sensor_ = nullptr; /* Text sensor for Model ID */
 
+        sensor::Sensor *indoor_raw_temperature_sensor_ = nullptr;
         sensor::Sensor *indoor_evaporator_temperature_sensor_ = nullptr;
         sensor::Sensor *outdoor_temperature_sensor_ = nullptr;
         sensor::Sensor *outdoor_coil_temperature_sensor_ = nullptr;

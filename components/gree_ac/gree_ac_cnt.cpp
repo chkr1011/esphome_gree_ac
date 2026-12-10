@@ -854,21 +854,28 @@ bool GreeACCNT::processUnitReport(const uint8_t *payload, size_t payload_len)
 
 void GreeACCNT::processIndoorReport(const uint8_t *payload, size_t payload_len)
 {
-    if (payload_len <= protocol::INDOOR_TEMP_EVAP_BYTE) {
+    if (payload_len <= protocol::INDOOR_CPS_TEMP_BYTE) {
         ESP_LOGW(TAG, "Indoor report packet too short (%u bytes)", static_cast<unsigned>(payload_len));
         return;
     }
 
     const uint8_t raw_act = payload[protocol::INDOOR_TEMP_ACT_BYTE];
     if (raw_act > 0 && raw_act < protocol::REPORT_TEMP_RAW_MAX) {
-        float current_temp = static_cast<float>(static_cast<int>(raw_act) - protocol::REPORT_TEMP_ACT_OFF);
+        float raw_env_temp = static_cast<float>(static_cast<int>(raw_act) - protocol::REPORT_TEMP_ACT_OFF);
         if ((payload[protocol::INDOOR_DFPOINT_BYTE] & protocol::INDOOR_TEMP_ACT_HALF_MASK) != 0) {
-            current_temp += 0.5f;
+            raw_env_temp += 0.5f;
         }
+        this->update_sensor_(this->indoor_raw_temperature_sensor_, raw_env_temp);
+
+        const uint8_t cps_temp =
+            (payload[protocol::INDOOR_CPS_TEMP_BYTE] & protocol::INDOOR_CPS_TEMP_MASK) >> protocol::INDOOR_CPS_TEMP_POS;
+        const float current_temp = raw_env_temp - static_cast<float>(cps_temp);
+
         this->has_indoor_report_ = true;
         this->last_indoor_report_received_ = millis();
         if (this->update_current_temperature(current_temp)) {
-            ESP_LOGD(TAG, "Updated current temperature from 0x34 report: %.1f °C", current_temp);
+            ESP_LOGD(TAG, "Updated current temperature from 0x34 report: %.1f °C (raw %.1f °C, cps -%u °C)",
+                     current_temp, raw_env_temp, cps_temp);
             this->publish_state();
         }
     }
