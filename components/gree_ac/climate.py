@@ -50,6 +50,8 @@ CONF_QUIET_SELECT               = "quiet_select"
 
 CONF_MODEL_ID_TEXT_SENSOR               = "model_id_text_sensor"
 
+CONF_IFEEL_TEMPERATURE_SENSOR           = "ifeel_temperature_sensor"
+
 CONF_INDOOR_RAW_TEMP_SENSOR             = "indoor_raw_temperature_sensor"
 CONF_INDOOR_EVAPORATOR_TEMP_SENSOR      = "indoor_evaporator_temperature_sensor"
 CONF_OUTDOOR_TEMP_SENSOR                = "outdoor_temperature_sensor"
@@ -108,6 +110,7 @@ DISPLAY_UNIT_OPTIONS = [
 SCHEMA = climate.climate_schema(climate.Climate).extend(
     {
         cv.Optional(CONF_NAME, default="Thermostat"): cv.string_strict,
+        cv.Optional(CONF_IFEEL_TEMPERATURE_SENSOR): cv.use_id(sensor.Sensor),
         cv.GenerateID(CONF_HORIZONTAL_SWING_SELECT): cv.declare_id(GreeACSelect),
         cv.GenerateID(CONF_VERTICAL_SWING_SELECT): cv.declare_id(GreeACSelect),
         cv.GenerateID(CONF_DISPLAY_SELECT): cv.declare_id(GreeACSelect),
@@ -316,3 +319,7 @@ async def to_code(config):
         )
         s_var = await sensor.new_sensor(s_conf)
         cg.add(getattr(var, setter)(s_var))
+
+    if CONF_IFEEL_TEMPERATURE_SENSOR in config:
+        ext_sensor = await cg.get_variable(config[CONF_IFEEL_TEMPERATURE_SENSOR])
+        cg.add(var.set_ifeel_external_temperature_sensor(ext_sensor))

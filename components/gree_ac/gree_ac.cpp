@@ -66,6 +66,11 @@ void GreeAC::setup()
         this->dump_packets_switch_->publish_state(false);
     }
 
+    if (this->ifeel_external_temperature_sensor_ != nullptr &&
+        this->ifeel_external_temperature_sensor_->has_state()) {
+        this->set_ifeel_temperature(this->ifeel_external_temperature_sensor_->state);
+    }
+
     this->serialProcess_.state = STATE_WAIT_SYNC;
     this->serialProcess_.last_byte_time = millis();
     this->serialProcess_.size = 0;
@@ -622,6 +627,40 @@ void GreeAC::set_compressor_discharge_temperature_sensor(sensor::Sensor *sensor)
 void GreeAC::set_ifeel_temperature_sensor(sensor::Sensor *sensor)
 {
     this->ifeel_temperature_sensor_ = sensor;
+}
+
+void GreeAC::set_ifeel_external_temperature_sensor(sensor::Sensor *sensor)
+{
+    this->ifeel_external_temperature_sensor_ = sensor;
+    if (sensor != nullptr) {
+        sensor->add_on_state_callback([this](float state) {
+            this->set_ifeel_temperature(state);
+        });
+    }
+}
+
+void GreeAC::set_ifeel_temperature(float temperature)
+{
+    if (!std::isfinite(temperature)) {
+        this->has_ifeel_external_temp_ = false;
+        this->ifeel_external_temp_ = 0;
+        return;
+    }
+
+    const long rounded = std::lround(temperature);
+    if (rounded < 1 || rounded > 50) {
+        ESP_LOGW(TAG, "Ignoring out of range I-Feel temperature: %.1f °C", temperature);
+        return;
+    }
+
+    const uint8_t temp_c = static_cast<uint8_t>(rounded);
+    const bool changed = (!this->has_ifeel_external_temp_ || this->ifeel_external_temp_ != temp_c);
+    this->has_ifeel_external_temp_ = true;
+    this->ifeel_external_temp_ = temp_c;
+
+    if (changed && this->ifeel_state_) {
+        this->on_ifeel_temperature_change(temp_c);
+    }
 }
 
 /*

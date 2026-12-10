@@ -15,9 +15,10 @@ enum class ACState {
 };
 
 enum class ACUpdate {
-    NoUpdate,    /* no parameters changed - normally process data, static flag set */
-    UpdateStart, /* start update with 0xAF and cleared static flag */
-    UpdateClear, /* update without 0xAF and cleared static flag */
+    NoUpdate,        /* no parameters changed - normally process data, static flag set */
+    UpdateStart,     /* start update with 0xAF (or 0xCF with I-Feel temp) */
+    UpdateIFeelTemp, /* silent I-Feel temperature-only update with 0x40 */
+    UpdateClear,     /* update without 0xAF and cleared static flag */
 };
 
 enum class TelemetryQueryStage : uint8_t {
@@ -168,6 +169,7 @@ namespace protocol {
 
     static const uint8_t SET_AF_BYTE           = 3;
     static const uint8_t SET_AF_VAL            = 0xAF;
+    static const uint8_t SET_IFEEL_LATCH_MASK  = 0x40; /* Bit 6 latches payload[24] (0xCF combined, 0x40 silent) */
 
     static const uint8_t SET_NOCHANGE_BYTE     = 11;
     static const uint8_t SET_NOCHANGE_MASK     = 0b00001000;
@@ -178,6 +180,7 @@ namespace protocol {
     /* time constraints */
     static const unsigned long TIME_REFRESH_PERIOD_MS        =  330;
     static const unsigned long TIME_MAC_CYCLE_PERIOD_MS      = 60000;
+    static const unsigned long TIME_IFEEL_UPDATE_PERIOD_MS   = 60000;
     static const unsigned long TIME_TELEMETRY_QUERY_PERIOD_MS = 15000;
     static const unsigned long TIME_INDOOR_REPORT_TIMEOUT_MS = 45000;
     static const unsigned long TIME_OUTDOOR_REPORT_TIMEOUT_MS = 45000;
@@ -204,6 +207,7 @@ class GreeACCNT : public GreeAC {
         void on_powersave_change(bool powersave) override;
         void on_turbo_change(bool turbo) override;
         void on_ifeel_change(bool ifeel) override;
+        void on_ifeel_temperature_change(uint8_t temperature) override;
         void on_quiet_change(QuietMode quiet) override;
 
         void setup() override;
@@ -230,6 +234,8 @@ class GreeACCNT : public GreeAC {
         uint32_t last_indoor_report_received_ = 0;
         bool has_outdoor_report_ = false;
         uint32_t last_outdoor_report_received_ = 0;
+        bool ifeel_temp_pending_ = false;
+        uint32_t last_ifeel_temp_sent_ = 0;
 
         bool is_indoor_report_fresh_(uint32_t now) const {
             return this->has_indoor_report_ &&

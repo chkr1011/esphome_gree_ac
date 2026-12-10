@@ -36,6 +36,8 @@ void GreeACCNT::setup()
     this->last_indoor_report_received_ = 0;
     this->has_outdoor_report_ = false;
     this->last_outdoor_report_received_ = 0;
+    this->ifeel_temp_pending_ = false;
+    this->last_ifeel_temp_sent_ = millis() - protocol::TIME_IFEEL_UPDATE_PERIOD_MS;
     /* allow immediate transmission of the first packet */
     this->last_packet_sent_ = millis() - protocol::TIME_REFRESH_PERIOD_MS - 1000;
 }
@@ -98,6 +100,12 @@ void GreeACCNT::loop()
         }
     }
 
+    if (this->state_ == ACState::Ready && this->ifeel_state_ && this->has_ifeel_external_temp_ &&
+        (now - this->last_ifeel_temp_sent_) >= protocol::TIME_IFEEL_UPDATE_PERIOD_MS)
+    {
+        this->ifeel_temp_pending_ = true;
+    }
+
     /* we will send a packet to the AC as a response to indicate changes */
     /* Check for 330ms gap since last packet finished transmission */
     if (!this->wait_response_ &&
@@ -118,6 +126,11 @@ void GreeACCNT::loop()
         }
         else if (this->update_ != ACUpdate::NoUpdate)
         {
+            send_params_set_packet();
+        }
+        else if (this->ifeel_temp_pending_ && this->ifeel_state_ && this->has_ifeel_external_temp_)
+        {
+            this->update_ = ACUpdate::UpdateIFeelTemp;
             send_params_set_packet();
         }
         else if (this->telemetry_query_stage_ == TelemetryQueryStage::Outdoor)
@@ -304,6 +317,20 @@ void GreeACCNT::send_params_set_packet()
             break;
         case ACUpdate::UpdateStart:
             payload[protocol::SET_AF_BYTE] = protocol::SET_AF_VAL;
+            if (this->ifeel_state_ && this->has_ifeel_external_temp_)
+            {
+                payload[protocol::SET_AF_BYTE] |= protocol::SET_IFEEL_LATCH_MASK;
+                this->ifeel_temp_pending_ = false;
+                this->last_ifeel_temp_sent_ = millis();
+            }
+            break;
+        case ACUpdate::UpdateIFeelTemp:
+            if (this->ifeel_state_ && this->has_ifeel_external_temp_)
+            {
+                payload[protocol::SET_AF_BYTE] = protocol::SET_IFEEL_LATCH_MASK;
+                this->ifeel_temp_pending_ = false;
+                this->last_ifeel_temp_sent_ = millis();
+            }
             break;
         case ACUpdate::UpdateClear:
             break;
@@ -534,6 +561,10 @@ void GreeACCNT::send_params_set_packet()
     if (this->ifeel_state_)
     {
         payload[protocol::REPORT_IFEEL_BYTE] |= protocol::REPORT_IFEEL_MASK;
+        if (this->has_ifeel_external_temp_)
+        {
+            payload[protocol::REPORT_IFEEL_TEMP_BYTE] = this->ifeel_external_temp_;
+        }
     }
 
     finalize_checksum_(full_packet, sizeof(full_packet));
@@ -852,7 +883,11 @@ bool GreeACCNT::processUnitReport(const uint8_t *payload, size_t payload_len)
     hasChanged |= this->update_xfan(determine_xfan(payload));
     hasChanged |= this->update_powersave(determine_powersave(payload));
     hasChanged |= this->update_turbo(determine_turbo(payload));
+    const bool was_ifeel = this->ifeel_state_;
     hasChanged |= this->update_ifeel(ifeel);
+    if (!was_ifeel && ifeel && this->has_ifeel_external_temp_) {
+        this->ifeel_temp_pending_ = true;
+    }
     hasChanged |= this->update_quiet(determine_quiet(payload));
     hasChanged |= this->update_fan_mode(determine_fan_mode(payload));
 
@@ -1253,10 +1288,20 @@ void GreeACCNT::on_ifeel_change(bool ifeel)
     if (this->state_ != ACState::Ready)
         return;
 
-    ESP_LOGD(TAG, "Setting ifeel");
+    ESP_LOGD(TAG, "Setting ifeel to %s", ifeel ? "ON" : "OFF");
 
     this->mark_for_update_();
     this->ifeel_state_ = ifeel;
+    this->ifeel_temp_pending_ = (ifeel && this->has_ifeel_external_temp_);
+}
+
+void GreeACCNT::on_ifeel_temperature_change(uint8_t temperature)
+{
+    if (this->state_ != ACState::Ready || !this->ifeel_state_)
+        return;
+
+    ESP_LOGD(TAG, "Queueing I-Feel temperature update: %u °C", temperature);
+    this->ifeel_temp_pending_ = true;
 }
 
 void GreeACCNT::on_quiet_change(QuietMode quiet)

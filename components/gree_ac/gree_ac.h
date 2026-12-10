@@ -137,6 +137,8 @@ class GreeAC : public Component, public uart::UARTDevice, public climate::Climat
         void set_outdoor_coil_temperature_sensor(sensor::Sensor *sensor);
         void set_compressor_discharge_temperature_sensor(sensor::Sensor *sensor);
         void set_ifeel_temperature_sensor(sensor::Sensor *sensor);
+        void set_ifeel_external_temperature_sensor(sensor::Sensor *sensor);
+        void set_ifeel_temperature(float temperature);
 
         void setup() override;
         void loop() override;
@@ -170,6 +172,7 @@ class GreeAC : public Component, public uart::UARTDevice, public climate::Climat
         sensor::Sensor *outdoor_coil_temperature_sensor_ = nullptr;
         sensor::Sensor *compressor_discharge_temperature_sensor_ = nullptr;
         sensor::Sensor *ifeel_temperature_sensor_ = nullptr;
+        sensor::Sensor *ifeel_external_temperature_sensor_ = nullptr;
 
         VerticalSwing vertical_swing_state_{VerticalSwing::Unset};
         HorizontalSwing horizontal_swing_state_{HorizontalSwing::Unset};
@@ -187,6 +190,8 @@ class GreeAC : public Component, public uart::UARTDevice, public climate::Climat
         bool powersave_state_{false};
         bool turbo_state_{false};
         bool ifeel_state_{false};
+        uint8_t ifeel_external_temp_{0};
+        bool has_ifeel_external_temp_{false};
 
         SerialProcess_t serialProcess_;
 
@@ -233,6 +238,7 @@ class GreeAC : public Component, public uart::UARTDevice, public climate::Climat
         virtual void on_powersave_change(bool powersave) = 0;
         virtual void on_turbo_change(bool turbo) = 0;
         virtual void on_ifeel_change(bool ifeel) = 0;
+        virtual void on_ifeel_temperature_change(uint8_t temperature) = 0;
         virtual void on_quiet_change(QuietMode quiet) = 0;
 
         climate::ClimateAction determine_action();
