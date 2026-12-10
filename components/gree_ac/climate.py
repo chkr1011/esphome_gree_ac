@@ -4,6 +4,9 @@ from esphome.const import (
     CONF_ICON,
     CONF_ENTITY_CATEGORY,
     ENTITY_CATEGORY_DIAGNOSTIC,
+    UNIT_CELSIUS,
+    DEVICE_CLASS_TEMPERATURE,
+    STATE_CLASS_MEASUREMENT,
 )
 import esphome.codegen as cg
 import esphome.config_validation as cv
@@ -45,7 +48,13 @@ CONF_DUMP_PACKETS_SWITCH        = "dump_packets_switch"
 
 CONF_QUIET_SELECT               = "quiet_select"
 
-CONF_MODEL_ID_TEXT_SENSOR       = "model_id_text_sensor"
+CONF_MODEL_ID_TEXT_SENSOR               = "model_id_text_sensor"
+
+CONF_INDOOR_RAW_TEMP_SENSOR             = "indoor_raw_temperature_sensor"
+CONF_INDOOR_EVAPORATOR_TEMP_SENSOR      = "indoor_evaporator_temperature_sensor"
+CONF_OUTDOOR_TEMP_SENSOR                = "outdoor_temperature_sensor"
+CONF_OUTDOOR_COIL_TEMP_SENSOR           = "outdoor_coil_temperature_sensor"
+CONF_COMPRESSOR_DISCHARGE_TEMP_SENSOR   = "compressor_discharge_temperature_sensor"
 
 QUIET_OPTIONS = [
     "Off",
@@ -114,6 +123,11 @@ SCHEMA = climate.climate_schema(climate.Climate).extend(
         cv.GenerateID(CONF_DUMP_PACKETS_SWITCH): cv.declare_id(GreeACSwitch),
         cv.GenerateID(CONF_QUIET_SELECT): cv.declare_id(GreeACSelect),
         cv.GenerateID(CONF_MODEL_ID_TEXT_SENSOR): cv.declare_id(text_sensor.TextSensor),
+        cv.GenerateID(CONF_INDOOR_RAW_TEMP_SENSOR): cv.declare_id(sensor.Sensor),
+        cv.GenerateID(CONF_INDOOR_EVAPORATOR_TEMP_SENSOR): cv.declare_id(sensor.Sensor),
+        cv.GenerateID(CONF_OUTDOOR_TEMP_SENSOR): cv.declare_id(sensor.Sensor),
+        cv.GenerateID(CONF_OUTDOOR_COIL_TEMP_SENSOR): cv.declare_id(sensor.Sensor),
+        cv.GenerateID(CONF_COMPRESSOR_DISCHARGE_TEMP_SENSOR): cv.declare_id(sensor.Sensor),
     }
 ).extend(uart.UART_DEVICE_SCHEMA)
 
@@ -220,3 +234,73 @@ async def to_code(config):
     )({CONF_ID: ts_id, CONF_NAME: "Model ID"})
     ts_var = await text_sensor.new_text_sensor(ts_conf)
     cg.add(var.set_model_id_text_sensor(ts_var))
+
+    sensors = [
+        (
+            CONF_INDOOR_RAW_TEMP_SENSOR,
+            "Indoor raw temperature",
+            "set_indoor_raw_temperature_sensor",
+            UNIT_CELSIUS,
+            1,
+            DEVICE_CLASS_TEMPERATURE,
+            "mdi:thermometer",
+            ENTITY_CATEGORY_DIAGNOSTIC,
+        ),
+        (
+            CONF_INDOOR_EVAPORATOR_TEMP_SENSOR,
+            "Indoor evaporator temperature",
+            "set_indoor_evaporator_temperature_sensor",
+            UNIT_CELSIUS,
+            1,
+            DEVICE_CLASS_TEMPERATURE,
+            "mdi:coolant-temperature",
+            ENTITY_CATEGORY_DIAGNOSTIC,
+        ),
+        (
+            CONF_OUTDOOR_TEMP_SENSOR,
+            "Outdoor temperature",
+            "set_outdoor_temperature_sensor",
+            UNIT_CELSIUS,
+            0,
+            DEVICE_CLASS_TEMPERATURE,
+            "mdi:thermometer",
+            None,
+        ),
+        (
+            CONF_OUTDOOR_COIL_TEMP_SENSOR,
+            "Outdoor coil temperature",
+            "set_outdoor_coil_temperature_sensor",
+            UNIT_CELSIUS,
+            0,
+            DEVICE_CLASS_TEMPERATURE,
+            "mdi:coolant-temperature",
+            ENTITY_CATEGORY_DIAGNOSTIC,
+        ),
+        (
+            CONF_COMPRESSOR_DISCHARGE_TEMP_SENSOR,
+            "Compressor discharge temperature",
+            "set_compressor_discharge_temperature_sensor",
+            UNIT_CELSIUS,
+            0,
+            DEVICE_CLASS_TEMPERATURE,
+            "mdi:thermometer-high",
+            ENTITY_CATEGORY_DIAGNOSTIC,
+        ),
+    ]
+
+    for conf_key, name, setter, unit, decimals, device_class, icon, category in sensors:
+        schema_kwargs = {
+            "unit_of_measurement": unit,
+            "accuracy_decimals": decimals,
+            "device_class": device_class,
+            "state_class": STATE_CLASS_MEASUREMENT,
+            "icon": icon,
+        }
+        if category is not None:
+            schema_kwargs["entity_category"] = category
+
+        s_conf = sensor.sensor_schema(**schema_kwargs)(
+            {CONF_ID: config[conf_key], CONF_NAME: name}
+        )
+        s_var = await sensor.new_sensor(s_conf)
+        cg.add(getattr(var, setter)(s_var))

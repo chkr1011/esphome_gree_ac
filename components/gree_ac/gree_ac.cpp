@@ -13,7 +13,8 @@ const char *const GreeAC::VERSION = "0.0.1";
 const uint16_t GreeAC::READ_TIMEOUT = 100;
 const uint8_t GreeAC::MIN_TEMPERATURE = 16;
 const uint8_t GreeAC::MAX_TEMPERATURE = 30;
-const float GreeAC::TEMPERATURE_STEP = 1.0;
+const float GreeAC::TEMPERATURE_STEP = 1.0f;
+const float GreeAC::CURRENT_TEMPERATURE_STEP = 0.5f;
 const float GreeAC::TEMPERATURE_TOLERANCE = 2;
 const uint8_t GreeAC::TEMPERATURE_THRESHOLD = 100;
 const uint8_t GreeAC::DATA_MAX = sizeof(SerialProcess_t::data);
@@ -25,7 +26,8 @@ climate::ClimateTraits GreeAC::traits()
     traits.add_feature_flags(climate::CLIMATE_SUPPORTS_CURRENT_TEMPERATURE);
     traits.set_visual_min_temperature(MIN_TEMPERATURE);
     traits.set_visual_max_temperature(MAX_TEMPERATURE);
-    traits.set_visual_temperature_step(TEMPERATURE_STEP);
+    traits.set_visual_target_temperature_step(TEMPERATURE_STEP);
+    traits.set_visual_current_temperature_step(CURRENT_TEMPERATURE_STEP);
 
     traits.set_supported_modes({climate::CLIMATE_MODE_OFF, climate::CLIMATE_MODE_AUTO, climate::CLIMATE_MODE_COOL,
                                 climate::CLIMATE_MODE_HEAT, climate::CLIMATE_MODE_FAN_ONLY, climate::CLIMATE_MODE_DRY});
@@ -45,9 +47,14 @@ void GreeAC::setup()
     this->last_packet_sent_ = millis();
     this->light_mode_ = LightMode::Auto;
     this->light_state_ = false;
+    this->beeper_state_ = false;
 
     if (this->light_select_ != nullptr) {
         this->light_select_->publish_state(static_cast<size_t>(this->light_mode_));
+    }
+
+    if (this->beeper_switch_ != nullptr) {
+        this->beeper_switch_->publish_state(this->beeper_state_);
     }
 
     if (this->enable_tx_switch_ != nullptr) {
@@ -123,8 +130,8 @@ void GreeAC::loop()
 
 bool GreeAC::update_current_temperature(float temperature)
 {
-    if (temperature > TEMPERATURE_THRESHOLD) {
-        ESP_LOGW(TAG, "Received out of range inside temperature: %f", temperature);
+    if (temperature > TEMPERATURE_THRESHOLD || temperature < -40.0f) {
+        ESP_LOGW(TAG, "Received out of range inside temperature: %.1f", temperature);
         return false;
     }
 
@@ -146,6 +153,16 @@ bool GreeAC::update_target_temperature(float temperature)
         return false;
 
     this->target_temperature = temperature;
+    return true;
+}
+
+bool GreeAC::update_sensor_(sensor::Sensor *sensor, float value)
+{
+    if (sensor == nullptr)
+        return false;
+    if (sensor->has_state() && sensor->get_raw_state() == value)
+        return false;
+    sensor->publish_state(value);
     return true;
 }
 
@@ -291,20 +308,6 @@ bool GreeAC::update_ionizer(bool ionizer)
     if (this->ionizer_switch_ != nullptr)
     {
         this->ionizer_switch_->publish_state(this->ionizer_state_);
-    }
-    return true;
-}
-
-bool GreeAC::update_beeper(bool beeper)
-{
-    if (this->beeper_state_ == beeper)
-        return false;
-
-    this->beeper_state_ = beeper;
-
-    if (this->beeper_switch_ != nullptr)
-    {
-        this->beeper_switch_->publish_state(this->beeper_state_);
     }
     return true;
 }
@@ -584,6 +587,31 @@ void GreeAC::set_model_id_text_sensor(text_sensor::TextSensor *model_id_text_sen
     this->model_id_text_sensor_ = model_id_text_sensor;
 }
 
+void GreeAC::set_indoor_raw_temperature_sensor(sensor::Sensor *sensor)
+{
+    this->indoor_raw_temperature_sensor_ = sensor;
+}
+
+void GreeAC::set_indoor_evaporator_temperature_sensor(sensor::Sensor *sensor)
+{
+    this->indoor_evaporator_temperature_sensor_ = sensor;
+}
+
+void GreeAC::set_outdoor_temperature_sensor(sensor::Sensor *sensor)
+{
+    this->outdoor_temperature_sensor_ = sensor;
+}
+
+void GreeAC::set_outdoor_coil_temperature_sensor(sensor::Sensor *sensor)
+{
+    this->outdoor_coil_temperature_sensor_ = sensor;
+}
+
+void GreeAC::set_compressor_discharge_temperature_sensor(sensor::Sensor *sensor)
+{
+    this->compressor_discharge_temperature_sensor_ = sensor;
+}
+
 /*
  * Debugging
  */
@@ -594,7 +622,6 @@ void GreeAC::log_packet(const uint8_t *data, size_t len, bool outgoing)
         return;
     }
 
-#if ESPHOME_LOG_LEVEL >= ESPHOME_LOG_LEVEL_VERBOSE
     const char *prefix = "";
     if (outgoing) {
         bool tx_enabled = (this->enable_tx_switch_ == nullptr || this->enable_tx_switch_->state);
@@ -602,13 +629,9 @@ void GreeAC::log_packet(const uint8_t *data, size_t len, bool outgoing)
     } else {
         prefix = " RX :";
     }
+    const size_t clamped_len = (len > sizeof(SerialProcess_t::data)) ? sizeof(SerialProcess_t::data) : len;
     char hex_buf[format_hex_pretty_size(sizeof(SerialProcess_t::data))];
-    ESP_LOGV(TAG, "%s %s", prefix, format_hex_pretty_to(hex_buf, sizeof(hex_buf), data, len, '.'));
-#else
-    (void) data;
-    (void) len;
-    (void) outgoing;
-#endif
+    ESP_LOGI(TAG, "%s %s", prefix, format_hex_pretty_to(hex_buf, sizeof(hex_buf), data, clamped_len, '.'));
 }
 
 

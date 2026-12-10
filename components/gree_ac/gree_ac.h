@@ -131,6 +131,12 @@ class GreeAC : public Component, public uart::UARTDevice, public climate::Climat
 
         void set_model_id_text_sensor(text_sensor::TextSensor *model_id_text_sensor);
 
+        void set_indoor_raw_temperature_sensor(sensor::Sensor *sensor);
+        void set_indoor_evaporator_temperature_sensor(sensor::Sensor *sensor);
+        void set_outdoor_temperature_sensor(sensor::Sensor *sensor);
+        void set_outdoor_coil_temperature_sensor(sensor::Sensor *sensor);
+        void set_compressor_discharge_temperature_sensor(sensor::Sensor *sensor);
+
         void setup() override;
         void loop() override;
         void dump_config() override;
@@ -157,6 +163,12 @@ class GreeAC : public Component, public uart::UARTDevice, public climate::Climat
 
         text_sensor::TextSensor *model_id_text_sensor_ = nullptr; /* Text sensor for Model ID */
 
+        sensor::Sensor *indoor_raw_temperature_sensor_ = nullptr;
+        sensor::Sensor *indoor_evaporator_temperature_sensor_ = nullptr;
+        sensor::Sensor *outdoor_temperature_sensor_ = nullptr;
+        sensor::Sensor *outdoor_coil_temperature_sensor_ = nullptr;
+        sensor::Sensor *compressor_discharge_temperature_sensor_ = nullptr;
+
         VerticalSwing vertical_swing_state_{VerticalSwing::Unset};
         HorizontalSwing horizontal_swing_state_{HorizontalSwing::Unset};
 
@@ -165,14 +177,14 @@ class GreeAC : public Component, public uart::UARTDevice, public climate::Climat
         QuietMode quiet_state_{QuietMode::Unset};
         LightMode light_mode_{LightMode::Auto};
 
-        bool light_state_;
-        bool ionizer_state_;
-        bool beeper_state_;
-        bool sleep_state_;
-        bool xfan_state_;
-        bool powersave_state_;
-        bool turbo_state_;
-        bool ifeel_state_;
+        bool light_state_{false};
+        bool ionizer_state_{false};
+        bool beeper_state_{false};
+        bool sleep_state_{false};
+        bool xfan_state_{false};
+        bool powersave_state_{false};
+        bool turbo_state_{false};
+        bool ifeel_state_{false};
 
         SerialProcess_t serialProcess_;
 
@@ -187,6 +199,7 @@ class GreeAC : public Component, public uart::UARTDevice, public climate::Climat
 
         bool update_current_temperature(float temperature);
         bool update_target_temperature(float temperature);
+        bool update_sensor_(sensor::Sensor *sensor, float value);
 
         bool update_swing_horizontal(HorizontalSwing swing);
         bool update_swing_vertical(VerticalSwing swing);
@@ -197,7 +210,6 @@ class GreeAC : public Component, public uart::UARTDevice, public climate::Climat
         bool update_fan_mode(FanMode fan_mode);
         bool update_light(bool light);
         bool update_ionizer(bool ionizer);
-        bool update_beeper(bool beeper);
         bool update_sleep(bool sleep);
         bool update_xfan(bool xfan);
         bool update_powersave(bool powersave);
@@ -231,6 +243,7 @@ class GreeAC : public Component, public uart::UARTDevice, public climate::Climat
         static const uint8_t MIN_TEMPERATURE;
         static const uint8_t MAX_TEMPERATURE;
         static const float TEMPERATURE_STEP;
+        static const float CURRENT_TEMPERATURE_STEP;
         static const float TEMPERATURE_TOLERANCE;
         static const uint8_t TEMPERATURE_THRESHOLD;
         static const uint8_t DATA_MAX;

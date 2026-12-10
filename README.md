@@ -13,7 +13,14 @@ This component provides a comprehensive set of controls:
     *   Operation modes: Off, Heat, Cool, Dry, Fan only, Auto.
     *   Fan speeds: Auto, Min, Low, Medium, High, Max.
     *   Target temperature control (16-30°C).
-    *   Current temperature reporting.
+    *   Current temperature reporting (0.5°C resolution via `0x34` indoor report, with automatic 1°C fallback via `0x31`).
+*   **Sensor Entities** (when supported by the AC unit):
+    *   **Outdoor Temperature**: Ambient outdoor temperature (°C).
+    *   **Indoor Raw Temperature**: Uncompensated indoor temperature sensor reading (0.5°C resolution, diagnostic).
+    *   **Indoor Evaporator Temperature**: Indoor coil/evaporator temperature (0.5°C resolution, diagnostic).
+    *   **Outdoor Coil Temperature**: Outdoor condenser/coil temperature (diagnostic).
+    *   **Compressor Discharge Temperature**: Compressor discharge temperature (diagnostic).
+    *   **Model ID**: Diagnostic text sensor reporting the unit's Model ID.
 *   **Select Entities**:
     *   **Horizontal Swing**: Various positions and full swing.
     *   **Vertical Swing**: Extensive options for fixed positions and swing ranges.
@@ -29,8 +36,8 @@ This component provides a comprehensive set of controls:
     *   **Powersave**: Enable/disable power-saving mode.
     *   **Turbo**: Force maximum cooling/heating.
     *   **I-Feel**: Use the remote's temperature sensor (if supported).
-*   **Package logging**:
-    * The component will dump every sent and received UART packet to the console. This requires the log level set to VERBOSE.      
+*   **Packet logging**:
+    * Toggle the **Dump packets** diagnostic switch to log every sent and received UART packet at `INFO` level (no `VERBOSE` build required).
 
 ## Supported Devices
 
@@ -102,8 +109,7 @@ captive_portal:
 # Enable logging
 logger:
   baud_rate: 0 # disable LOG output on UART as UART is used for Gree AC unit
-  # Set the level to VERBOSE to enable RX and TX packet dumping to console.
-  level: DEBUG
+  level: INFO
 
 uart:
   tx_pin: 1

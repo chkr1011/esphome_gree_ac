@@ -20,17 +20,32 @@ enum class ACUpdate {
     UpdateClear, /* update without 0xAF and cleared static flag */
 };
 
+enum class TelemetryQueryStage : uint8_t {
+    Idle,
+    Outdoor,
+};
+
 namespace protocol {
     /* SYNC */
-    static const uint8_t SYNC                = 0x7E;
+    static const uint8_t SYNC                  = 0x7E;
     /* packet types */
-    static const uint8_t CMD_IN_UNIT_REPORT  = 0x31;
-    static const uint8_t CMD_OUT_PARAMS_SET  = 0x01;
-    static const uint8_t CMD_OUT_SYNC_TIME   = 0x03;
-    static const uint8_t CMD_OUT_MAC_REPORT  = 0x04; /* 7e 7e 0d 04 04 00 00 00 AA BB CC DD EE FF 00 -> AA BB CC DD EE FF = MAC address */
-    static const uint8_t CMD_OUT_UNKNOWN_1   = 0x02; /* 7e 7e 10 02 00 00 00 00 00 00 03 00 28 1e 19 23 23 00 ba */
-    static const uint8_t CMD_IN_MODEL_ID     = 0x44; /* 7e 7e 1a 44 01 00 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 01 */
-    static const uint8_t CMD_IN_UNKNOWN_2    = 0x33; /* 7e 7e 2f 33 00 00 40 00 09 20 19 0a 00 10 00 14 17 5b 08 08 00 00 00 00 00 00 00 00 01 00 00 0d 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 */
+    static const uint8_t CMD_IN_UNIT_REPORT    = 0x31;
+    static const uint8_t CMD_IN_INDOOR_REPORT  = 0x34;
+    static const uint8_t CMD_IN_OUTDOOR_REPORT = 0x35;
+    static const uint8_t CMD_OUT_PARAMS_SET    = 0x01;
+    static const uint8_t CMD_OUT_REPORT_QUERY  = 0x03;
+    static const uint8_t CMD_OUT_MAC_REPORT    = 0x04; /* 7e 7e 0d 04 04 00 00 00 AA BB CC DD EE FF 00 -> AA BB CC DD EE FF = MAC address */
+    static const uint8_t CMD_OUT_UNKNOWN_1     = 0x02; /* 7e 7e 10 02 00 00 00 00 00 00 03 00 28 1e 19 23 23 00 ba */
+    static const uint8_t CMD_IN_MODEL_ID       = 0x44; /* 7e 7e 1a 44 01 00 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 01 */
+    static const uint8_t CMD_IN_UNKNOWN_2      = 0x33; /* 7e 7e 2f 33 00 00 40 00 09 20 19 0a 00 10 00 14 17 5b 08 08 00 00 00 00 00 00 00 00 01 00 00 0d 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 */
+
+    /* RTL8720CF 29-byte command 0x03 report query */
+    static const uint8_t REPORT_QUERY_FRAME_LEN      = 29;
+    static const uint8_t REPORT_QUERY_LEN            = 0x1A;
+    static const uint8_t REPORT_QUERY_MODULE_ONLINE  = 0x01;
+    static const uint8_t REPORT_QUERY_SEL_STATUS     = 0x00;
+    static const uint8_t REPORT_QUERY_SEL_INDOOR     = 0x02;
+    static const uint8_t REPORT_QUERY_SEL_OUTDOOR    = 0x04;
 
     /* byte indexes are AFTER we remove first 4 bytes from the packet (sync, length, type) as well as a checksum */
     /* unit report packet data fields, for binary values there is no need to define bit offset/position */
@@ -63,7 +78,24 @@ namespace protocol {
     static const uint8_t REPORT_TEMP_SET_OFF   = 16; /* temperature offset from value in packet */
 
     static const uint8_t REPORT_TEMP_ACT_BYTE  = 42;
+    static const uint8_t REPORT_TEMP_OUT_BYTE  = 44;
     static const uint8_t REPORT_TEMP_ACT_OFF   = 40; /* temperature offset from value in packet */
+    static const uint8_t REPORT_TEMP_RAW_MAX   = 240;
+
+    /* 0x34 indoor report payload fields */
+    static const uint8_t INDOOR_DFPOINT_BYTE       = 6;
+    static const uint8_t INDOOR_TEMP_ACT_HALF_MASK = 0b00001000;
+    static const uint8_t INDOOR_TEMP_EVAP_HALF_MASK = 0b00100000;
+    static const uint8_t INDOOR_TEMP_ACT_BYTE      = 8;
+    static const uint8_t INDOOR_TEMP_EVAP_BYTE     = 10;
+    static const uint8_t INDOOR_CPS_TEMP_BYTE      = 11;
+    static const uint8_t INDOOR_CPS_TEMP_MASK      = 0b00011110;
+    static const uint8_t INDOOR_CPS_TEMP_POS       = 1;
+
+    /* 0x35 outdoor report payload fields */
+    static const uint8_t OUTDOOR_TEMP_AMB_BYTE     = 13;
+    static const uint8_t OUTDOOR_TEMP_COIL_BYTE    = 14;
+    static const uint8_t OUTDOOR_TEMP_DISCH_BYTE   = 15;
 
     static const uint8_t REPORT_HSWING_BYTE    = 8;
     static const uint8_t REPORT_HSWING_MASK    = 0b00000111;
@@ -141,10 +173,14 @@ namespace protocol {
     static const uint8_t SET_CONST_BIT_MASK    = 0b00000010;
 
     /* time constraints */
-    static const unsigned long TIME_REFRESH_PERIOD_MS   =  330;
-    static const unsigned long TIME_MAC_CYCLE_PERIOD_MS = 60000;
-    static const unsigned long TIME_TIMEOUT_INACTIVE_MS = 10000;
+    static const unsigned long TIME_REFRESH_PERIOD_MS        =  330;
+    static const unsigned long TIME_MAC_CYCLE_PERIOD_MS      = 60000;
+    static const unsigned long TIME_TELEMETRY_QUERY_PERIOD_MS = 15000;
+    static const unsigned long TIME_INDOOR_REPORT_TIMEOUT_MS = 45000;
+    static const unsigned long TIME_OUTDOOR_REPORT_TIMEOUT_MS = 45000;
+    static const unsigned long TIME_TIMEOUT_INACTIVE_MS      = 10000;
     static const unsigned long TIME_WAIT_RESPONSE_TIMEOUT_MS = 10000;
+    static const unsigned long TIME_QUERY_RESPONSE_TIMEOUT_MS = 1500;
 }
 
 class GreeACCNT : public GreeAC {
@@ -183,8 +219,23 @@ class GreeACCNT : public GreeAC {
         bool startup_special_sent_ = false;
         uint8_t mac_packets_pending_ = 0;
         uint32_t last_mac_sequence_millis_ = 0;
-        uint32_t last_sync_time_sent_ = 0;
+        uint32_t last_telemetry_query_sent_ = 0;
         uint32_t last_packet_duration_ms_ = 0;
+        bool waiting_telemetry_response_ = false;
+        TelemetryQueryStage telemetry_query_stage_ = TelemetryQueryStage::Idle;
+        bool has_indoor_report_ = false;
+        uint32_t last_indoor_report_received_ = 0;
+        bool has_outdoor_report_ = false;
+        uint32_t last_outdoor_report_received_ = 0;
+
+        bool is_indoor_report_fresh_(uint32_t now) const {
+            return this->has_indoor_report_ &&
+                   (now - this->last_indoor_report_received_) < protocol::TIME_INDOOR_REPORT_TIMEOUT_MS;
+        }
+        bool is_outdoor_report_fresh_(uint32_t now) const {
+            return this->has_outdoor_report_ &&
+                   (now - this->last_outdoor_report_received_) < protocol::TIME_OUTDOOR_REPORT_TIMEOUT_MS;
+        }
 
         climate::ClimateMode mode_internal_;
         bool power_internal_;
@@ -192,11 +243,13 @@ class GreeACCNT : public GreeAC {
         uint32_t model_id_raw_{0xFFFFFFFFu};
         bool display_power_internal_;
 
-        bool processUnitReport(const uint8_t *payload);
+        bool processUnitReport(const uint8_t *payload, size_t payload_len);
+        void processIndoorReport(const uint8_t *payload, size_t payload_len);
+        void processOutdoorReport(const uint8_t *payload, size_t payload_len);
 
         void send_params_set_packet();
         void send_mac_report_packet();
-        void send_sync_time_packet();
+        void send_report_query_packet(uint8_t primary_selector, uint8_t secondary_selector = 0x00);
         void send_special_startup_packet();
 
         void transmit_packet(const uint8_t *packet, size_t length);
@@ -217,7 +270,6 @@ class GreeACCNT : public GreeAC {
 
         bool determine_light(const uint8_t *payload);
         bool determine_ionizer(const uint8_t *payload);
-        bool determine_beeper(const uint8_t *payload);
         bool determine_sleep(const uint8_t *payload);
         bool determine_xfan(const uint8_t *payload);
         bool determine_powersave(const uint8_t *payload);
