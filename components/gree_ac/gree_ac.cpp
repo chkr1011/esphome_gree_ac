@@ -622,7 +622,6 @@ void GreeAC::log_packet(const uint8_t *data, size_t len, bool outgoing)
         return;
     }
 
-#if ESPHOME_LOG_LEVEL >= ESPHOME_LOG_LEVEL_VERBOSE
     const char *prefix = "";
     if (outgoing) {
         bool tx_enabled = (this->enable_tx_switch_ == nullptr || this->enable_tx_switch_->state);
@@ -630,13 +629,9 @@ void GreeAC::log_packet(const uint8_t *data, size_t len, bool outgoing)
     } else {
         prefix = " RX :";
     }
+    const size_t clamped_len = (len > sizeof(SerialProcess_t::data)) ? sizeof(SerialProcess_t::data) : len;
     char hex_buf[format_hex_pretty_size(sizeof(SerialProcess_t::data))];
-    ESP_LOGV(TAG, "%s %s", prefix, format_hex_pretty_to(hex_buf, sizeof(hex_buf), data, len, '.'));
-#else
-    (void) data;
-    (void) len;
-    (void) outgoing;
-#endif
+    ESP_LOGI(TAG, "%s %s", prefix, format_hex_pretty_to(hex_buf, sizeof(hex_buf), data, clamped_len, '.'));
 }
 
 

@@ -36,8 +36,8 @@ This component provides a comprehensive set of controls:
     *   **Powersave**: Enable/disable power-saving mode.
     *   **Turbo**: Force maximum cooling/heating.
     *   **I-Feel**: Use the remote's temperature sensor (if supported).
-*   **Package logging**:
-    * The component will dump every sent and received UART packet to the console. This requires the log level set to VERBOSE.      
+*   **Packet logging**:
+    * Toggle the **Dump packets** diagnostic switch to log every sent and received UART packet at `INFO` level (no `VERBOSE` build required).
 
 ## Supported Devices
 
@@ -109,8 +109,7 @@ captive_portal:
 # Enable logging
 logger:
   baud_rate: 0 # disable LOG output on UART as UART is used for Gree AC unit
-  # Set the level to VERBOSE to enable RX and TX packet dumping to console.
-  level: DEBUG
+  level: INFO
 
 uart:
   tx_pin: 1
