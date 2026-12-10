@@ -136,6 +136,7 @@ class GreeAC : public Component, public uart::UARTDevice, public climate::Climat
         void set_outdoor_temperature_sensor(sensor::Sensor *sensor);
         void set_outdoor_coil_temperature_sensor(sensor::Sensor *sensor);
         void set_compressor_discharge_temperature_sensor(sensor::Sensor *sensor);
+        void set_ifeel_temperature_sensor(sensor::Sensor *sensor);
 
         void setup() override;
         void loop() override;
@@ -168,6 +169,7 @@ class GreeAC : public Component, public uart::UARTDevice, public climate::Climat
         sensor::Sensor *outdoor_temperature_sensor_ = nullptr;
         sensor::Sensor *outdoor_coil_temperature_sensor_ = nullptr;
         sensor::Sensor *compressor_discharge_temperature_sensor_ = nullptr;
+        sensor::Sensor *ifeel_temperature_sensor_ = nullptr;
 
         VerticalSwing vertical_swing_state_{VerticalSwing::Unset};
         HorizontalSwing horizontal_swing_state_{HorizontalSwing::Unset};

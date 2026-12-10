@@ -55,6 +55,7 @@ CONF_INDOOR_EVAPORATOR_TEMP_SENSOR      = "indoor_evaporator_temperature_sensor"
 CONF_OUTDOOR_TEMP_SENSOR                = "outdoor_temperature_sensor"
 CONF_OUTDOOR_COIL_TEMP_SENSOR           = "outdoor_coil_temperature_sensor"
 CONF_COMPRESSOR_DISCHARGE_TEMP_SENSOR   = "compressor_discharge_temperature_sensor"
+CONF_IFEEL_REPORTED_TEMP_SENSOR         = "ifeel_reported_temperature_sensor"
 
 QUIET_OPTIONS = [
     "Off",
@@ -128,6 +129,7 @@ SCHEMA = climate.climate_schema(climate.Climate).extend(
         cv.GenerateID(CONF_OUTDOOR_TEMP_SENSOR): cv.declare_id(sensor.Sensor),
         cv.GenerateID(CONF_OUTDOOR_COIL_TEMP_SENSOR): cv.declare_id(sensor.Sensor),
         cv.GenerateID(CONF_COMPRESSOR_DISCHARGE_TEMP_SENSOR): cv.declare_id(sensor.Sensor),
+        cv.GenerateID(CONF_IFEEL_REPORTED_TEMP_SENSOR): cv.declare_id(sensor.Sensor),
     }
 ).extend(uart.UART_DEVICE_SCHEMA)
 
@@ -284,6 +286,16 @@ async def to_code(config):
             0,
             DEVICE_CLASS_TEMPERATURE,
             "mdi:thermometer-high",
+            ENTITY_CATEGORY_DIAGNOSTIC,
+        ),
+        (
+            CONF_IFEEL_REPORTED_TEMP_SENSOR,
+            "I-Feel temperature",
+            "set_ifeel_temperature_sensor",
+            UNIT_CELSIUS,
+            0,
+            DEVICE_CLASS_TEMPERATURE,
+            "mdi:thermometer-check",
             ENTITY_CATEGORY_DIAGNOSTIC,
         ),
     ]

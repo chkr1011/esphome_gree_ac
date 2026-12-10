@@ -153,6 +153,9 @@ namespace protocol {
 
     static const uint8_t REPORT_IFEEL_BYTE       = 9;
     static const uint8_t REPORT_IFEEL_MASK       = 0b01000000;
+    static const uint8_t REPORT_IFEEL_TEMP_BYTE  = 24; /* remote temp in direct °C (no +40 offset) */
+    static const uint8_t IFEEL_TEMP_MIN          = 1;
+    static const uint8_t IFEEL_TEMP_MAX          = 50;
 
     static const uint8_t REPORT_BEEPER_BYTE    = 40;
     static const uint8_t REPORT_BEEPER_MASK    = 0b00000001;

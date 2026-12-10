@@ -750,13 +750,20 @@ bool GreeACCNT::processUnitReport(const uint8_t *payload, size_t payload_len)
    
     uint8_t temset = (payload[protocol::REPORT_TEMP_SET_BYTE] & protocol::REPORT_TEMP_SET_MASK) >> protocol::REPORT_TEMP_SET_POS;
     hasChanged |= this->update_target_temperature((float)(temset + protocol::REPORT_TEMP_SET_OFF));
+    const bool ifeel = determine_ifeel(payload);
     const uint32_t now = millis();
-    if (!this->is_indoor_report_fresh_(now)) {
+    if (ifeel || !this->is_indoor_report_fresh_(now)) {
         const uint8_t raw_act = payload[protocol::REPORT_TEMP_ACT_BYTE];
         if (raw_act > 0 && raw_act < protocol::REPORT_TEMP_RAW_MAX) {
             hasChanged |= this->update_current_temperature(
                 static_cast<float>(static_cast<int>(raw_act) - protocol::REPORT_TEMP_ACT_OFF));
         }
+    }
+    const uint8_t raw_ifeel_temp = payload[protocol::REPORT_IFEEL_TEMP_BYTE];
+    if (raw_ifeel_temp >= protocol::IFEEL_TEMP_MIN && raw_ifeel_temp <= protocol::IFEEL_TEMP_MAX) {
+        this->update_sensor_(this->ifeel_temperature_sensor_, static_cast<float>(raw_ifeel_temp));
+    } else if (raw_ifeel_temp == 0) {
+        this->update_sensor_(this->ifeel_temperature_sensor_, NAN);
     }
     if (!this->is_outdoor_report_fresh_(now) && payload_len > protocol::REPORT_TEMP_OUT_BYTE) {
         const uint8_t raw_out = payload[protocol::REPORT_TEMP_OUT_BYTE];
@@ -845,7 +852,7 @@ bool GreeACCNT::processUnitReport(const uint8_t *payload, size_t payload_len)
     hasChanged |= this->update_xfan(determine_xfan(payload));
     hasChanged |= this->update_powersave(determine_powersave(payload));
     hasChanged |= this->update_turbo(determine_turbo(payload));
-    hasChanged |= this->update_ifeel(determine_ifeel(payload));
+    hasChanged |= this->update_ifeel(ifeel);
     hasChanged |= this->update_quiet(determine_quiet(payload));
     hasChanged |= this->update_fan_mode(determine_fan_mode(payload));
 
@@ -873,7 +880,7 @@ void GreeACCNT::processIndoorReport(const uint8_t *payload, size_t payload_len)
 
         this->has_indoor_report_ = true;
         this->last_indoor_report_received_ = millis();
-        if (this->update_current_temperature(current_temp)) {
+        if (!this->ifeel_state_ && this->update_current_temperature(current_temp)) {
             ESP_LOGD(TAG, "Updated current temperature from 0x34 report: %.1f °C (raw %.1f °C, cps -%u °C)",
                      current_temp, raw_env_temp, cps_temp);
             this->publish_state();

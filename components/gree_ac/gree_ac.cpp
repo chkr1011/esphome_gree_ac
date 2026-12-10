@@ -3,6 +3,7 @@
 
 #include "esphome/core/helpers.h"
 #include "esphome/core/log.h"
+#include <cmath>
 
 namespace esphome {
 namespace gree_ac {
@@ -160,6 +161,12 @@ bool GreeAC::update_sensor_(sensor::Sensor *sensor, float value)
 {
     if (sensor == nullptr)
         return false;
+    if (std::isnan(value)) {
+        if (!sensor->has_state() || std::isnan(sensor->get_raw_state()))
+            return false;
+        sensor->publish_state(NAN);
+        return true;
+    }
     if (sensor->has_state() && sensor->get_raw_state() == value)
         return false;
     sensor->publish_state(value);
@@ -610,6 +617,11 @@ void GreeAC::set_outdoor_coil_temperature_sensor(sensor::Sensor *sensor)
 void GreeAC::set_compressor_discharge_temperature_sensor(sensor::Sensor *sensor)
 {
     this->compressor_discharge_temperature_sensor_ = sensor;
+}
+
+void GreeAC::set_ifeel_temperature_sensor(sensor::Sensor *sensor)
+{
+    this->ifeel_temperature_sensor_ = sensor;
 }
 
 /*
