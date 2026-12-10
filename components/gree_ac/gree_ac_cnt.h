@@ -16,8 +16,8 @@ enum class ACState {
 
 enum class ACUpdate {
     NoUpdate,        /* no parameters changed - normally process data, static flag set */
-    UpdateStart,     /* start update with 0xAF (or 0xCF with I-Feel temp) */
-    UpdateIFeelTemp, /* silent I-Feel temperature-only update with 0x40 */
+    UpdateStart,     /* start update with 0xAF (or 0xEF with I-Feel temp) */
+    UpdateIFeelTemp, /* silent I-Feel temperature update with 0xEF and muted beeper */
     UpdateClear,     /* update without 0xAF and cleared static flag */
 };
 
@@ -169,7 +169,7 @@ namespace protocol {
 
     static const uint8_t SET_AF_BYTE           = 3;
     static const uint8_t SET_AF_VAL            = 0xAF;
-    static const uint8_t SET_IFEEL_LATCH_MASK  = 0x40; /* Bit 6 latches payload[24] (0xCF combined, 0x40 silent) */
+    static const uint8_t SET_IFEEL_LATCH_MASK  = 0x40; /* Bit 6 latches payload[24] when combined with 0xAF (0xEF) */
 
     static const uint8_t SET_NOCHANGE_BYTE     = 11;
     static const uint8_t SET_NOCHANGE_MASK     = 0b00001000;

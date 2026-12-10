@@ -327,7 +327,7 @@ void GreeACCNT::send_params_set_packet()
         case ACUpdate::UpdateIFeelTemp:
             if (this->ifeel_state_ && this->has_ifeel_external_temp_)
             {
-                payload[protocol::SET_AF_BYTE] = protocol::SET_IFEEL_LATCH_MASK;
+                payload[protocol::SET_AF_BYTE] = protocol::SET_AF_VAL | protocol::SET_IFEEL_LATCH_MASK;
                 this->ifeel_temp_pending_ = false;
                 this->last_ifeel_temp_sent_ = millis();
             }
@@ -534,7 +534,7 @@ void GreeACCNT::send_params_set_packet()
     }
 
     /* BEEPER --------------------------------------------------------------------------- */
-    if (!this->beeper_state_)
+    if (!this->beeper_state_ || this->update_ == ACUpdate::UpdateIFeelTemp)
     {
         payload[protocol::REPORT_BEEPER_BYTE] |= protocol::REPORT_BEEPER_MASK;
     }
