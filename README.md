@@ -29,6 +29,8 @@ This component provides a comprehensive set of controls:
     *   **Display Unit**: Celsius (C) or Fahrenheit (F).
     *   **Quiet Mode**: Off, On, or Auto.
     *   **Light Control**: Off, On, or Auto (synchronized with AC power).
+*   **Button Entities**:
+    *   **Show Actual Temperature**: Triggers the AC panel to display the actual room/I-Feel temperature (on units that automatically revert to the setpoint after ~5 seconds, pressing this button performs a silent `Set → Actual` pulse to re-trigger the display).
 *   **Switch Entities**:
     *   **Ionizer (Health)**: Enable/disable the built-in ionizer.
     *   **Beeper**: Enable/disable the AC's confirmation beep for commands.
@@ -36,7 +38,7 @@ This component provides a comprehensive set of controls:
     *   **X-Fan**: Keeps the fan running after cooling to dry the coil.
     *   **Powersave**: Enable/disable power-saving mode.
     *   **Turbo**: Force maximum cooling/heating.
-    *   **I-Feel**: Use an external temperature sensor (via optional `ifeel_temperature_sensor` or the physical remote) for AC temperature control. When `ifeel_temperature_sensor` is configured and I-Feel is enabled, readings are pushed silently over UART (`0x40`/`0xCF`) on change and every 60 seconds.
+    *   **I-Feel**: Use an external temperature sensor (via optional `ifeel_temperature_sensor` or the physical remote) for AC temperature control. When `ifeel_temperature_sensor` is configured and I-Feel is enabled, readings (rounded to integer °C per Gree protocol) are pushed silently over UART (`0xEF` with muted beeper) on change and every 60 seconds.
 *   **Packet logging**:
     * Toggle the **Dump packets** diagnostic switch to log every sent and received UART packet at `INFO` level (no `VERBOSE` build required).
 
