@@ -1,6 +1,7 @@
 // based on: https://github.com/DomiStyle/esphome-panasonic-ac
 #pragma once
 
+#include "esphome/components/button/button.h"
 #include "esphome/components/climate/climate.h"
 #include "esphome/components/select/select.h"
 #include "esphome/components/sensor/sensor.h"
@@ -114,6 +115,7 @@ class GreeAC : public Component, public uart::UARTDevice, public climate::Climat
         void set_horizontal_swing_select(select::Select *horizontal_swing_select);
 
         void set_display_select(select::Select *display_select);
+        void set_show_actual_temperature_button(button::Button *show_actual_temperature_button);
         void set_display_unit_select(select::Select *display_unit_select);
 
         void set_light_select(select::Select *light_select);
@@ -136,6 +138,9 @@ class GreeAC : public Component, public uart::UARTDevice, public climate::Climat
         void set_outdoor_temperature_sensor(sensor::Sensor *sensor);
         void set_outdoor_coil_temperature_sensor(sensor::Sensor *sensor);
         void set_compressor_discharge_temperature_sensor(sensor::Sensor *sensor);
+        void set_ifeel_temperature_sensor(sensor::Sensor *sensor);
+        void set_ifeel_external_temperature_sensor(sensor::Sensor *sensor);
+        void set_ifeel_temperature(float temperature);
 
         void setup() override;
         void loop() override;
@@ -146,6 +151,7 @@ class GreeAC : public Component, public uart::UARTDevice, public climate::Climat
         select::Select *horizontal_swing_select_ = nullptr; /* Advanced horizontal swing select */
 
         select::Select *display_select_          = nullptr; /* Select for setting display mode */
+        button::Button *show_actual_temperature_button_ = nullptr; /* Button to trigger actual temperature display */
         select::Select *display_unit_select_     = nullptr; /* Select for setting display temperature unit */
 
         select::Select *light_select_            = nullptr; /* Select for light */
@@ -168,6 +174,8 @@ class GreeAC : public Component, public uart::UARTDevice, public climate::Climat
         sensor::Sensor *outdoor_temperature_sensor_ = nullptr;
         sensor::Sensor *outdoor_coil_temperature_sensor_ = nullptr;
         sensor::Sensor *compressor_discharge_temperature_sensor_ = nullptr;
+        sensor::Sensor *ifeel_temperature_sensor_ = nullptr;
+        sensor::Sensor *ifeel_external_temperature_sensor_ = nullptr;
 
         VerticalSwing vertical_swing_state_{VerticalSwing::Unset};
         HorizontalSwing horizontal_swing_state_{HorizontalSwing::Unset};
@@ -185,6 +193,8 @@ class GreeAC : public Component, public uart::UARTDevice, public climate::Climat
         bool powersave_state_{false};
         bool turbo_state_{false};
         bool ifeel_state_{false};
+        uint8_t ifeel_external_temp_{0};
+        bool has_ifeel_external_temp_{false};
 
         SerialProcess_t serialProcess_;
 
@@ -221,6 +231,7 @@ class GreeAC : public Component, public uart::UARTDevice, public climate::Climat
         virtual void on_vertical_swing_change(VerticalSwing swing) = 0;
 
         virtual void on_display_change(DisplayMode display) = 0;
+        virtual void on_show_actual_temperature() = 0;
         virtual void on_display_unit_change(DisplayUnit display_unit) = 0;
 
         virtual void on_light_mode_change(LightMode mode) = 0;
@@ -231,6 +242,7 @@ class GreeAC : public Component, public uart::UARTDevice, public climate::Climat
         virtual void on_powersave_change(bool powersave) = 0;
         virtual void on_turbo_change(bool turbo) = 0;
         virtual void on_ifeel_change(bool ifeel) = 0;
+        virtual void on_ifeel_temperature_change(uint8_t temperature) = 0;
         virtual void on_quiet_change(QuietMode quiet) = 0;
 
         climate::ClimateAction determine_action();

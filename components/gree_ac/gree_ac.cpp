@@ -3,6 +3,7 @@
 
 #include "esphome/core/helpers.h"
 #include "esphome/core/log.h"
+#include <cmath>
 
 namespace esphome {
 namespace gree_ac {
@@ -63,6 +64,11 @@ void GreeAC::setup()
 
     if (this->dump_packets_switch_ != nullptr) {
         this->dump_packets_switch_->publish_state(false);
+    }
+
+    if (this->ifeel_external_temperature_sensor_ != nullptr &&
+        this->ifeel_external_temperature_sensor_->has_state()) {
+        this->set_ifeel_temperature(this->ifeel_external_temperature_sensor_->state);
     }
 
     this->serialProcess_.state = STATE_WAIT_SYNC;
@@ -160,6 +166,12 @@ bool GreeAC::update_sensor_(sensor::Sensor *sensor, float value)
 {
     if (sensor == nullptr)
         return false;
+    if (std::isnan(value)) {
+        if (!sensor->has_state() || std::isnan(sensor->get_raw_state()))
+            return false;
+        sensor->publish_state(NAN);
+        return true;
+    }
     if (sensor->has_state() && sensor->get_raw_state() == value)
         return false;
     sensor->publish_state(value);
@@ -463,6 +475,14 @@ void GreeAC::set_display_select(select::Select *display_select)
     });
 }
 
+void GreeAC::set_show_actual_temperature_button(button::Button *show_actual_temperature_button)
+{
+    this->show_actual_temperature_button_ = show_actual_temperature_button;
+    this->show_actual_temperature_button_->add_on_press_callback([this]() {
+        this->on_show_actual_temperature();
+    });
+}
+
 void GreeAC::set_display_unit_select(select::Select *display_unit_select)
 {
     this->display_unit_select_ = display_unit_select;
@@ -610,6 +630,45 @@ void GreeAC::set_outdoor_coil_temperature_sensor(sensor::Sensor *sensor)
 void GreeAC::set_compressor_discharge_temperature_sensor(sensor::Sensor *sensor)
 {
     this->compressor_discharge_temperature_sensor_ = sensor;
+}
+
+void GreeAC::set_ifeel_temperature_sensor(sensor::Sensor *sensor)
+{
+    this->ifeel_temperature_sensor_ = sensor;
+}
+
+void GreeAC::set_ifeel_external_temperature_sensor(sensor::Sensor *sensor)
+{
+    this->ifeel_external_temperature_sensor_ = sensor;
+    if (sensor != nullptr) {
+        sensor->add_on_state_callback([this](float state) {
+            this->set_ifeel_temperature(state);
+        });
+    }
+}
+
+void GreeAC::set_ifeel_temperature(float temperature)
+{
+    if (!std::isfinite(temperature)) {
+        this->has_ifeel_external_temp_ = false;
+        this->ifeel_external_temp_ = 0;
+        return;
+    }
+
+    const long rounded = std::lround(temperature);
+    if (rounded < 1 || rounded > 50) {
+        ESP_LOGW(TAG, "Ignoring out of range I-Feel temperature: %.1f °C", temperature);
+        return;
+    }
+
+    const uint8_t temp_c = static_cast<uint8_t>(rounded);
+    const bool changed = (!this->has_ifeel_external_temp_ || this->ifeel_external_temp_ != temp_c);
+    this->has_ifeel_external_temp_ = true;
+    this->ifeel_external_temp_ = temp_c;
+
+    if (changed && this->ifeel_state_) {
+        this->on_ifeel_temperature_change(temp_c);
+    }
 }
 
 /*

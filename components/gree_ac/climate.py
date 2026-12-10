@@ -10,9 +10,9 @@ from esphome.const import (
 )
 import esphome.codegen as cg
 import esphome.config_validation as cv
-from esphome.components import uart, climate, sensor, select, switch, text_sensor
+from esphome.components import uart, climate, sensor, select, switch, text_sensor, button
 
-AUTO_LOAD = ["switch", "sensor", "select", "text_sensor"]
+AUTO_LOAD = ["switch", "sensor", "select", "text_sensor", "button"]
 DEPENDENCIES = ["uart"]
 
 gree_ac_ns = cg.esphome_ns.namespace("gree_ac")
@@ -28,6 +28,9 @@ GreeACSwitch = gree_ac_ns.class_(
 GreeACSelect = gree_ac_ns.class_(
     "GreeACSelect", select.Select, cg.Component
 )
+GreeACButton = gree_ac_ns.class_(
+    "GreeACButton", button.Button, cg.Component
+)
 
 
 CONF_HORIZONTAL_SWING_SELECT    = "horizontal_swing_select"
@@ -35,6 +38,8 @@ CONF_VERTICAL_SWING_SELECT      = "vertical_swing_select"
 CONF_DISPLAY_SELECT             = "display_select"
 CONF_DISPLAY_UNIT_SELECT        = "display_unit_select"
 CONF_LIGHT_SELECT               = "light_select"
+
+CONF_SHOW_ACTUAL_TEMP_BUTTON    = "show_actual_temperature_button"
 
 CONF_IONIZER_SWITCH             = "ionizer_switch"
 CONF_BEEPER_SWITCH              = "beeper_switch"
@@ -50,11 +55,14 @@ CONF_QUIET_SELECT               = "quiet_select"
 
 CONF_MODEL_ID_TEXT_SENSOR               = "model_id_text_sensor"
 
+CONF_IFEEL_TEMPERATURE_SENSOR           = "ifeel_temperature_sensor"
+
 CONF_INDOOR_RAW_TEMP_SENSOR             = "indoor_raw_temperature_sensor"
 CONF_INDOOR_EVAPORATOR_TEMP_SENSOR      = "indoor_evaporator_temperature_sensor"
 CONF_OUTDOOR_TEMP_SENSOR                = "outdoor_temperature_sensor"
 CONF_OUTDOOR_COIL_TEMP_SENSOR           = "outdoor_coil_temperature_sensor"
 CONF_COMPRESSOR_DISCHARGE_TEMP_SENSOR   = "compressor_discharge_temperature_sensor"
+CONF_IFEEL_REPORTED_TEMP_SENSOR         = "ifeel_reported_temperature_sensor"
 
 QUIET_OPTIONS = [
     "Off",
@@ -107,9 +115,11 @@ DISPLAY_UNIT_OPTIONS = [
 SCHEMA = climate.climate_schema(climate.Climate).extend(
     {
         cv.Optional(CONF_NAME, default="Thermostat"): cv.string_strict,
+        cv.Optional(CONF_IFEEL_TEMPERATURE_SENSOR): cv.use_id(sensor.Sensor),
         cv.GenerateID(CONF_HORIZONTAL_SWING_SELECT): cv.declare_id(GreeACSelect),
         cv.GenerateID(CONF_VERTICAL_SWING_SELECT): cv.declare_id(GreeACSelect),
         cv.GenerateID(CONF_DISPLAY_SELECT): cv.declare_id(GreeACSelect),
+        cv.GenerateID(CONF_SHOW_ACTUAL_TEMP_BUTTON): cv.declare_id(GreeACButton),
         cv.GenerateID(CONF_DISPLAY_UNIT_SELECT): cv.declare_id(GreeACSelect),
         cv.GenerateID(CONF_LIGHT_SELECT): cv.declare_id(GreeACSelect),
         cv.GenerateID(CONF_IONIZER_SWITCH): cv.declare_id(GreeACSwitch),
@@ -128,6 +138,7 @@ SCHEMA = climate.climate_schema(climate.Climate).extend(
         cv.GenerateID(CONF_OUTDOOR_TEMP_SENSOR): cv.declare_id(sensor.Sensor),
         cv.GenerateID(CONF_OUTDOOR_COIL_TEMP_SENSOR): cv.declare_id(sensor.Sensor),
         cv.GenerateID(CONF_COMPRESSOR_DISCHARGE_TEMP_SENSOR): cv.declare_id(sensor.Sensor),
+        cv.GenerateID(CONF_IFEEL_REPORTED_TEMP_SENSOR): cv.declare_id(sensor.Sensor),
     }
 ).extend(uart.UART_DEVICE_SCHEMA)
 
@@ -227,6 +238,14 @@ async def to_code(config):
         await cg.register_component(sw_var, sw_conf)
         cg.add(getattr(var, setter)(sw_var))
 
+    btn_conf = button.button_schema(
+        GreeACButton,
+        icon="mdi:thermometer-lines",
+    )({CONF_ID: config[CONF_SHOW_ACTUAL_TEMP_BUTTON], CONF_NAME: "Show actual temperature"})
+    btn_var = await button.new_button(btn_conf)
+    await cg.register_component(btn_var, btn_conf)
+    cg.add(var.set_show_actual_temperature_button(btn_var))
+
     ts_id = config[CONF_MODEL_ID_TEXT_SENSOR]
     ts_conf = text_sensor.text_sensor_schema(
         entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
@@ -286,6 +305,16 @@ async def to_code(config):
             "mdi:thermometer-high",
             ENTITY_CATEGORY_DIAGNOSTIC,
         ),
+        (
+            CONF_IFEEL_REPORTED_TEMP_SENSOR,
+            "I-Feel temperature",
+            "set_ifeel_temperature_sensor",
+            UNIT_CELSIUS,
+            0,
+            DEVICE_CLASS_TEMPERATURE,
+            "mdi:thermometer-check",
+            ENTITY_CATEGORY_DIAGNOSTIC,
+        ),
     ]
 
     for conf_key, name, setter, unit, decimals, device_class, icon, category in sensors:
@@ -304,3 +333,7 @@ async def to_code(config):
         )
         s_var = await sensor.new_sensor(s_conf)
         cg.add(getattr(var, setter)(s_var))
+
+    if CONF_IFEEL_TEMPERATURE_SENSOR in config:
+        ext_sensor = await cg.get_variable(config[CONF_IFEEL_TEMPERATURE_SENSOR])
+        cg.add(var.set_ifeel_external_temperature_sensor(ext_sensor))
