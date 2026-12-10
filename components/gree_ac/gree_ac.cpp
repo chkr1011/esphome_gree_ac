@@ -475,6 +475,14 @@ void GreeAC::set_display_select(select::Select *display_select)
     });
 }
 
+void GreeAC::set_show_actual_temperature_button(button::Button *show_actual_temperature_button)
+{
+    this->show_actual_temperature_button_ = show_actual_temperature_button;
+    this->show_actual_temperature_button_->add_on_press_callback([this]() {
+        this->on_show_actual_temperature();
+    });
+}
+
 void GreeAC::set_display_unit_select(select::Select *display_unit_select)
 {
     this->display_unit_select_ = display_unit_select;

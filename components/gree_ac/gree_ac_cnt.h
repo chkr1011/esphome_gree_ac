@@ -15,10 +15,11 @@ enum class ACState {
 };
 
 enum class ACUpdate {
-    NoUpdate,        /* no parameters changed - normally process data, static flag set */
-    UpdateStart,     /* start update with 0xAF (or 0xEF with I-Feel temp) */
-    UpdateIFeelTemp, /* silent I-Feel temperature update with 0xEF and muted beeper */
-    UpdateClear,     /* update without 0xAF and cleared static flag */
+    NoUpdate,           /* no parameters changed - normally process data, static flag set */
+    UpdateStart,        /* start update with 0xAF (or 0xEF with I-Feel temp) */
+    UpdateIFeelTemp,    /* silent I-Feel temperature update with 0xEF and muted beeper */
+    UpdateDisplayReset, /* silent temporary Set-display step before re-triggering Actual display */
+    UpdateClear,        /* update without 0xAF and cleared static flag */
 };
 
 enum class TelemetryQueryStage : uint8_t {
@@ -197,6 +198,7 @@ class GreeACCNT : public GreeAC {
         void on_vertical_swing_change(VerticalSwing swing) override;
 
         void on_display_change(DisplayMode display) override;
+        void on_show_actual_temperature() override;
         void on_display_unit_change(DisplayUnit display_unit) override;
 
         void on_light_mode_change(LightMode mode) override;

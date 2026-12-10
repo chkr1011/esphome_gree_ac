@@ -10,9 +10,9 @@ from esphome.const import (
 )
 import esphome.codegen as cg
 import esphome.config_validation as cv
-from esphome.components import uart, climate, sensor, select, switch, text_sensor
+from esphome.components import uart, climate, sensor, select, switch, text_sensor, button
 
-AUTO_LOAD = ["switch", "sensor", "select", "text_sensor"]
+AUTO_LOAD = ["switch", "sensor", "select", "text_sensor", "button"]
 DEPENDENCIES = ["uart"]
 
 gree_ac_ns = cg.esphome_ns.namespace("gree_ac")
@@ -28,6 +28,9 @@ GreeACSwitch = gree_ac_ns.class_(
 GreeACSelect = gree_ac_ns.class_(
     "GreeACSelect", select.Select, cg.Component
 )
+GreeACButton = gree_ac_ns.class_(
+    "GreeACButton", button.Button, cg.Component
+)
 
 
 CONF_HORIZONTAL_SWING_SELECT    = "horizontal_swing_select"
@@ -35,6 +38,8 @@ CONF_VERTICAL_SWING_SELECT      = "vertical_swing_select"
 CONF_DISPLAY_SELECT             = "display_select"
 CONF_DISPLAY_UNIT_SELECT        = "display_unit_select"
 CONF_LIGHT_SELECT               = "light_select"
+
+CONF_SHOW_ACTUAL_TEMP_BUTTON    = "show_actual_temperature_button"
 
 CONF_IONIZER_SWITCH             = "ionizer_switch"
 CONF_BEEPER_SWITCH              = "beeper_switch"
@@ -114,6 +119,7 @@ SCHEMA = climate.climate_schema(climate.Climate).extend(
         cv.GenerateID(CONF_HORIZONTAL_SWING_SELECT): cv.declare_id(GreeACSelect),
         cv.GenerateID(CONF_VERTICAL_SWING_SELECT): cv.declare_id(GreeACSelect),
         cv.GenerateID(CONF_DISPLAY_SELECT): cv.declare_id(GreeACSelect),
+        cv.GenerateID(CONF_SHOW_ACTUAL_TEMP_BUTTON): cv.declare_id(GreeACButton),
         cv.GenerateID(CONF_DISPLAY_UNIT_SELECT): cv.declare_id(GreeACSelect),
         cv.GenerateID(CONF_LIGHT_SELECT): cv.declare_id(GreeACSelect),
         cv.GenerateID(CONF_IONIZER_SWITCH): cv.declare_id(GreeACSwitch),
@@ -231,6 +237,14 @@ async def to_code(config):
         sw_var = await switch.new_switch(sw_conf)
         await cg.register_component(sw_var, sw_conf)
         cg.add(getattr(var, setter)(sw_var))
+
+    btn_conf = button.button_schema(
+        GreeACButton,
+        icon="mdi:thermometer-lines",
+    )({CONF_ID: config[CONF_SHOW_ACTUAL_TEMP_BUTTON], CONF_NAME: "Show actual temperature"})
+    btn_var = await button.new_button(btn_conf)
+    await cg.register_component(btn_var, btn_conf)
+    cg.add(var.set_show_actual_temperature_button(btn_var))
 
     ts_id = config[CONF_MODEL_ID_TEXT_SENSOR]
     ts_conf = text_sensor.text_sensor_schema(

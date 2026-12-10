@@ -332,6 +332,9 @@ void GreeACCNT::send_params_set_packet()
                 this->last_ifeel_temp_sent_ = millis();
             }
             break;
+        case ACUpdate::UpdateDisplayReset:
+            payload[protocol::SET_AF_BYTE] = protocol::SET_AF_VAL;
+            break;
         case ACUpdate::UpdateClear:
             break;
     }
@@ -496,7 +499,7 @@ void GreeACCNT::send_params_set_packet()
 
     /* DISPLAY --------------------------------------------------------------------------- */
     uint8_t display_mode = protocol::REPORT_DISP_MODE_SET;
-    if (this->mode != climate::CLIMATE_MODE_OFF)
+    if (this->mode != climate::CLIMATE_MODE_OFF && this->update_ != ACUpdate::UpdateDisplayReset)
     {
         if (this->display_state_ == DisplayMode::Set)
         {
@@ -509,7 +512,7 @@ void GreeACCNT::send_params_set_packet()
     }
     else
     {
-        // When the AC is off always sent "set" no matter what the user selected.
+        // When the AC is off or resetting display mode to re-trigger Actual, send "set".
         display_mode = protocol::REPORT_DISP_MODE_SET;
     }
 
@@ -534,7 +537,8 @@ void GreeACCNT::send_params_set_packet()
     }
 
     /* BEEPER --------------------------------------------------------------------------- */
-    if (!this->beeper_state_ || this->update_ == ACUpdate::UpdateIFeelTemp)
+    if (!this->beeper_state_ || this->update_ == ACUpdate::UpdateIFeelTemp ||
+        this->update_ == ACUpdate::UpdateDisplayReset)
     {
         payload[protocol::REPORT_BEEPER_BYTE] |= protocol::REPORT_BEEPER_MASK;
     }
@@ -580,6 +584,9 @@ void GreeACCNT::send_params_set_packet()
             break;
         case ACUpdate::UpdateStart:
             this->update_ = ACUpdate::NoUpdate; // Transition directly to NoUpdate to send AF only once
+            break;
+        case ACUpdate::UpdateDisplayReset:
+            this->update_ = ACUpdate::UpdateStart; // Follow immediately with Actual temperature
             break;
         case ACUpdate::UpdateClear:
             this->update_ = ACUpdate::NoUpdate;
@@ -1180,6 +1187,29 @@ void GreeACCNT::on_display_change(DisplayMode display)
 
     this->mark_for_update_();
     this->display_state_ = display;
+}
+
+void GreeACCNT::on_show_actual_temperature()
+{
+    if (this->state_ != ACState::Ready || this->mode == climate::CLIMATE_MODE_OFF)
+    {
+        ESP_LOGD(TAG, "Ignoring show actual temperature request (ready=%d, off=%d)",
+                 this->state_ == ACState::Ready, this->mode == climate::CLIMATE_MODE_OFF);
+        return;
+    }
+
+    ESP_LOGD(TAG, "Triggering actual temperature display");
+
+    if (this->display_state_ == DisplayMode::Act)
+    {
+        this->reqmodechange = true;
+        this->update_ = ACUpdate::UpdateDisplayReset;
+    }
+    else
+    {
+        this->display_state_ = DisplayMode::Act;
+        this->mark_for_update_();
+    }
 }
 
 void GreeACCNT::on_display_unit_change(DisplayUnit display_unit)
