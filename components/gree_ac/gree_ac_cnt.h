@@ -19,7 +19,6 @@ enum class ACUpdate {
     UpdateStart,        /* start update with 0xAF (or 0xEF with I-Feel temp) */
     UpdateIFeelTemp,    /* silent I-Feel temperature update with 0xEF and muted beeper */
     UpdateDisplayReset, /* silent temporary Set-display step before re-triggering Actual display */
-    UpdateClear,        /* update without 0xAF and cleared static flag */
 };
 
 enum class TelemetryQueryStage : uint8_t {
@@ -67,7 +66,6 @@ namespace protocol {
     static const uint8_t REPORT_FAN_SPD1_MASK  = 0b00000111; //0b00001111;
     static const uint8_t REPORT_FAN_SPD2_BYTE  = 4;
     static const uint8_t REPORT_FAN_SPD2_MASK  = 0b00000111;
-    static const uint8_t REPORT_FAN_MODE_MASK  = 0b00000111;
     static const uint8_t REPORT_FAN_QUIET_BYTE = 16;
     static const uint8_t REPORT_FAN_QUIET_MASK = 0b00001000;
     static const uint8_t REPORT_FAN_QUIET_AUTO_MASK = 0b00000100;
@@ -172,9 +170,6 @@ namespace protocol {
     static const uint8_t SET_AF_VAL            = 0xAF;
     static const uint8_t SET_IFEEL_LATCH_MASK  = 0x40; /* Bit 6 latches payload[24] when combined with 0xAF (0xEF) */
 
-    static const uint8_t SET_NOCHANGE_BYTE     = 11;
-    static const uint8_t SET_NOCHANGE_MASK     = 0b00001000;
-
     static const uint8_t SET_CONST_BIT_BYTE    = 7;
     static const uint8_t SET_CONST_BIT_MASK    = 0b00000010;
 
@@ -248,11 +243,15 @@ class GreeACCNT : public GreeAC {
                    (now - this->last_outdoor_report_received_) < protocol::TIME_OUTDOOR_REPORT_TIMEOUT_MS;
         }
 
-        climate::ClimateMode mode_internal_;
-        bool power_internal_;
+        bool has_unit_report_{false};
+        bool is_ready_for_control_() const {
+            return this->state_ == ACState::Ready && this->has_unit_report_;
+        }
+
+        climate::ClimateMode mode_internal_{climate::CLIMATE_MODE_OFF};
+        bool power_internal_{false};
 
         uint32_t model_id_raw_{0xFFFFFFFFu};
-        bool display_power_internal_;
 
         bool processUnitReport(const uint8_t *payload, size_t payload_len);
         void processIndoorReport(const uint8_t *payload, size_t payload_len);

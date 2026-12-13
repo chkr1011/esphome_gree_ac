@@ -96,9 +96,7 @@ enum class LightMode : uint8_t {
 
 typedef enum {
         STATE_WAIT_SYNC,
-        STATE_RECIEVE,
-        STATE_COMPLETE,
-        STATE_RESTART
+        STATE_COMPLETE
 } SerialProcessState_t;
 
 typedef struct {
@@ -106,7 +104,6 @@ typedef struct {
   size_t size;
   uint8_t frame_size;
   SerialProcessState_t state;
-  uint32_t last_byte_time;
 } SerialProcess_t;
 
 class GreeAC : public Component, public uart::UARTDevice, public climate::Climate {
@@ -198,12 +195,9 @@ class GreeAC : public Component, public uart::UARTDevice, public climate::Climat
 
         SerialProcess_t serialProcess_;
 
-        uint32_t init_time_;   // Stores the current time
-        // uint32_t last_read_;   // Stores the time at which the last read was done
-        uint32_t last_packet_sent_;  // Stores the time at which the last packet was sent
-        uint32_t last_03packet_sent_;  // Stores the time at which the last packet was sent
-        uint32_t last_packet_received_;  // Stores the time at which the last packet was received
-        bool wait_response_;
+        uint32_t last_packet_sent_{0};  // Stores the time at which the last packet was sent
+        uint32_t last_packet_received_{0};  // Stores the time at which the last packet was received
+        bool wait_response_{false};
 
         climate::ClimateTraits traits() override;
 
@@ -245,18 +239,14 @@ class GreeAC : public Component, public uart::UARTDevice, public climate::Climat
         virtual void on_ifeel_temperature_change(uint8_t temperature) = 0;
         virtual void on_quiet_change(QuietMode quiet) = 0;
 
-        climate::ClimateAction determine_action();
-
         void log_packet(const uint8_t *data, size_t len, bool outgoing = false) __attribute__((noinline));
 
     protected:
         static const char *const VERSION;
-        static const uint16_t READ_TIMEOUT;
         static const uint8_t MIN_TEMPERATURE;
         static const uint8_t MAX_TEMPERATURE;
         static const float TEMPERATURE_STEP;
         static const float CURRENT_TEMPERATURE_STEP;
-        static const float TEMPERATURE_TOLERANCE;
         static const uint8_t TEMPERATURE_THRESHOLD;
         static const uint8_t DATA_MAX;
 };
