@@ -38,6 +38,7 @@ void GreeACCNT::setup()
     this->last_outdoor_report_received_ = 0;
     this->ifeel_temp_pending_ = false;
     this->last_ifeel_temp_sent_ = millis() - protocol::TIME_IFEEL_UPDATE_PERIOD_MS;
+    this->has_unit_report_ = false;
     /* allow immediate transmission of the first packet */
     this->last_packet_sent_ = millis() - protocol::TIME_REFRESH_PERIOD_MS - 1000;
 }
@@ -100,7 +101,7 @@ void GreeACCNT::loop()
         }
     }
 
-    if (this->state_ == ACState::Ready && this->ifeel_state_ && this->has_ifeel_external_temp_ &&
+    if (this->is_ready_for_control_() && this->ifeel_state_ && this->has_ifeel_external_temp_ &&
         (now - this->last_ifeel_temp_sent_) >= protocol::TIME_IFEEL_UPDATE_PERIOD_MS)
     {
         this->ifeel_temp_pending_ = true;
@@ -161,6 +162,7 @@ void GreeACCNT::loop()
         if (this->state_ != ACState::Initializing)
         {
             this->state_ = ACState::Initializing;
+            this->has_unit_report_ = false;
             Component::status_set_error();
         }
     }
@@ -177,8 +179,11 @@ void GreeACCNT::mark_for_update_() {
 
 void GreeACCNT::control(const climate::ClimateCall &call)
 {
-    if (this->state_ != ACState::Ready)
+    if (!this->is_ready_for_control_())
+    {
+        ESP_LOGD(TAG, "Ignoring control request before initial unit report");
         return;
+    }
 
     if (call.get_mode().has_value())
     {
@@ -232,39 +237,6 @@ void GreeACCNT::control(const climate::ClimateCall &call)
         this->update_turbo(false);
         this->update_quiet(QuietMode::Off);
     }
-
-    if (call.get_swing_mode().has_value())
-    {
-        ESP_LOGV(TAG, "Requested swing mode change");
-        this->mark_for_update_();
-        switch (*call.get_swing_mode()) {
-            case climate::CLIMATE_SWING_BOTH:
-                this->vertical_swing_state_   = VerticalSwing::Full;
-                this->horizontal_swing_state_ = HorizontalSwing::Full;
-                break;
-            case climate::CLIMATE_SWING_OFF:
-                /* both center */
-                this->vertical_swing_state_   = VerticalSwing::CMid;
-                this->horizontal_swing_state_ = HorizontalSwing::CMid;
-                break;
-            case climate::CLIMATE_SWING_VERTICAL:
-                /* vertical full, horizontal center */
-                this->vertical_swing_state_   = VerticalSwing::Full;
-                this->horizontal_swing_state_ = HorizontalSwing::CMid;
-                break;
-            case climate::CLIMATE_SWING_HORIZONTAL:
-                /* horizontal full, vertical center */
-                this->vertical_swing_state_   = VerticalSwing::CMid;
-                this->horizontal_swing_state_ = HorizontalSwing::Full;
-                break;
-            default:
-                ESP_LOGV(TAG, "Unsupported swing mode requested");
-                /* both center */
-                this->vertical_swing_state_   = VerticalSwing::CMid;
-                this->horizontal_swing_state_ = HorizontalSwing::CMid;
-                break;
-        }
-    }
 }
 
 void GreeACCNT::transmit_packet(const uint8_t *packet, size_t length)
@@ -313,7 +285,6 @@ void GreeACCNT::send_params_set_packet()
     {
         default:
         case ACUpdate::NoUpdate:
-            // payload[protocol::SET_NOCHANGE_BYTE] |= protocol::SET_NOCHANGE_MASK; // Bit 0x08 at byte 11 indicates no change
             break;
         case ACUpdate::UpdateStart:
             payload[protocol::SET_AF_BYTE] = protocol::SET_AF_VAL;
@@ -334,8 +305,6 @@ void GreeACCNT::send_params_set_packet()
             break;
         case ACUpdate::UpdateDisplayReset:
             payload[protocol::SET_AF_BYTE] = protocol::SET_AF_VAL;
-            break;
-        case ACUpdate::UpdateClear:
             break;
     }
 
@@ -398,7 +367,15 @@ void GreeACCNT::send_params_set_packet()
     }
 
     // TARGET TEMPERATURE
-    uint8_t target_temperature = static_cast<uint8_t>(round(this->target_temperature));
+    float target_temp_f = std::isnan(this->target_temperature)
+        ? static_cast<float>(MIN_TEMPERATURE)
+        : this->target_temperature;
+    if (target_temp_f < MIN_TEMPERATURE) {
+        target_temp_f = MIN_TEMPERATURE;
+    } else if (target_temp_f > MAX_TEMPERATURE) {
+        target_temp_f = MAX_TEMPERATURE;
+    }
+    uint8_t target_temperature = static_cast<uint8_t>(round(target_temp_f));
     payload[protocol::REPORT_TEMP_SET_BYTE] |= ((target_temperature - protocol::REPORT_TEMP_SET_OFF) << protocol::REPORT_TEMP_SET_POS) & protocol::REPORT_TEMP_SET_MASK;
 
     // FAN STATE
@@ -588,9 +565,6 @@ void GreeACCNT::send_params_set_packet()
         case ACUpdate::UpdateDisplayReset:
             this->update_ = ACUpdate::UpdateStart; // Follow immediately with Actual temperature
             break;
-        case ACUpdate::UpdateClear:
-            this->update_ = ACUpdate::NoUpdate;
-            break;
         default:
             this->update_ = ACUpdate::NoUpdate;
             break;
@@ -716,6 +690,7 @@ void GreeACCNT::handle_packet()
 
         /* now process the data */
         bool hasChanged = this->processUnitReport(payload, payload_len);
+        this->has_unit_report_ = true;
 
         if (hasChanged || reqmodechange)
         {
@@ -817,21 +792,6 @@ bool GreeACCNT::processUnitReport(const uint8_t *payload, size_t payload_len)
 
     HorizontalSwing horizontalSwing = determine_horizontal_swing(payload);
     hasChanged |= this->update_swing_horizontal(horizontalSwing);
-
-    climate::ClimateSwingMode newSwingMode;
-    if (verticalSwing == VerticalSwing::Full && horizontalSwing == HorizontalSwing::Full)
-        newSwingMode = climate::CLIMATE_SWING_BOTH;
-    else if (verticalSwing == VerticalSwing::Full)
-        newSwingMode = climate::CLIMATE_SWING_VERTICAL;
-    else if (horizontalSwing == HorizontalSwing::Full)
-        newSwingMode = climate::CLIMATE_SWING_HORIZONTAL;
-    else
-        newSwingMode = climate::CLIMATE_SWING_OFF;
-    
-    if (this->swing_mode != newSwingMode) {
-        this->swing_mode = newSwingMode;
-        hasChanged = true;
-    }
 
     DisplayMode display = determine_display(payload);
     if (this->mode != climate::CLIMATE_MODE_OFF) {
@@ -1158,8 +1118,11 @@ QuietMode GreeACCNT::determine_quiet(const uint8_t *payload){
 
 void GreeACCNT::on_vertical_swing_change(VerticalSwing swing)
 {
-    if (this->state_ != ACState::Ready)
+    if (!this->is_ready_for_control_())
+    {
+        ESP_LOGD(TAG, "Ignoring control request before initial unit report");
         return;
+    }
 
     ESP_LOGD(TAG, "Setting vertical swing position");
 
@@ -1169,8 +1132,11 @@ void GreeACCNT::on_vertical_swing_change(VerticalSwing swing)
 
 void GreeACCNT::on_horizontal_swing_change(HorizontalSwing swing)
 {
-    if (this->state_ != ACState::Ready)
+    if (!this->is_ready_for_control_())
+    {
+        ESP_LOGD(TAG, "Ignoring control request before initial unit report");
         return;
+    }
 
     ESP_LOGD(TAG, "Setting horizontal swing position");
 
@@ -1180,8 +1146,11 @@ void GreeACCNT::on_horizontal_swing_change(HorizontalSwing swing)
 
 void GreeACCNT::on_display_change(DisplayMode display)
 {
-    if (this->state_ != ACState::Ready)
+    if (!this->is_ready_for_control_())
+    {
+        ESP_LOGD(TAG, "Ignoring control request before initial unit report");
         return;
+    }
 
     ESP_LOGD(TAG, "Setting display mode");
 
@@ -1191,10 +1160,10 @@ void GreeACCNT::on_display_change(DisplayMode display)
 
 void GreeACCNT::on_show_actual_temperature()
 {
-    if (this->state_ != ACState::Ready || this->mode == climate::CLIMATE_MODE_OFF)
+    if (!this->is_ready_for_control_() || this->mode == climate::CLIMATE_MODE_OFF)
     {
         ESP_LOGD(TAG, "Ignoring show actual temperature request (ready=%d, off=%d)",
-                 this->state_ == ACState::Ready, this->mode == climate::CLIMATE_MODE_OFF);
+                 this->is_ready_for_control_(), this->mode == climate::CLIMATE_MODE_OFF);
         return;
     }
 
@@ -1214,8 +1183,11 @@ void GreeACCNT::on_show_actual_temperature()
 
 void GreeACCNT::on_display_unit_change(DisplayUnit display_unit)
 {
-    if (this->state_ != ACState::Ready)
+    if (!this->is_ready_for_control_())
+    {
+        ESP_LOGD(TAG, "Ignoring control request before initial unit report");
         return;
+    }
 
     ESP_LOGD(TAG, "Setting display unit");
 
@@ -1225,8 +1197,11 @@ void GreeACCNT::on_display_unit_change(DisplayUnit display_unit)
 
 void GreeACCNT::on_light_mode_change(LightMode mode)
 {
-    if (this->state_ != ACState::Ready)
+    if (!this->is_ready_for_control_())
+    {
+        ESP_LOGD(TAG, "Ignoring control request before initial unit report");
         return;
+    }
 
     ESP_LOGD(TAG, "Setting light mode to %u", static_cast<uint8_t>(mode));
 
@@ -1249,8 +1224,11 @@ void GreeACCNT::on_light_mode_change(LightMode mode)
 
 void GreeACCNT::on_ionizer_change(bool ionizer)
 {
-    if (this->state_ != ACState::Ready)
+    if (!this->is_ready_for_control_())
+    {
+        ESP_LOGD(TAG, "Ignoring control request before initial unit report");
         return;
+    }
 
     ESP_LOGD(TAG, "Setting ionizer");
 
@@ -1266,8 +1244,11 @@ void GreeACCNT::on_beeper_change(bool beeper)
 
 void GreeACCNT::on_sleep_change(bool sleep)
 {
-    if (this->state_ != ACState::Ready)
+    if (!this->is_ready_for_control_())
+    {
+        ESP_LOGD(TAG, "Ignoring control request before initial unit report");
         return;
+    }
 
     ESP_LOGD(TAG, "Setting sleep");
 
@@ -1277,8 +1258,11 @@ void GreeACCNT::on_sleep_change(bool sleep)
 
 void GreeACCNT::on_xfan_change(bool xfan)
 {
-    if (this->state_ != ACState::Ready)
+    if (!this->is_ready_for_control_())
+    {
+        ESP_LOGD(TAG, "Ignoring control request before initial unit report");
         return;
+    }
 
     ESP_LOGD(TAG, "Setting xfan");
 
@@ -1288,8 +1272,11 @@ void GreeACCNT::on_xfan_change(bool xfan)
 
 void GreeACCNT::on_powersave_change(bool powersave)
 {
-    if (this->state_ != ACState::Ready)
+    if (!this->is_ready_for_control_())
+    {
+        ESP_LOGD(TAG, "Ignoring control request before initial unit report");
         return;
+    }
 
     ESP_LOGD(TAG, "Setting powersave");
 
@@ -1299,8 +1286,11 @@ void GreeACCNT::on_powersave_change(bool powersave)
 
 void GreeACCNT::on_turbo_change(bool turbo)
 {
-    if (this->state_ != ACState::Ready)
+    if (!this->is_ready_for_control_())
+    {
+        ESP_LOGD(TAG, "Ignoring control request before initial unit report");
         return;
+    }
 
     ESP_LOGD(TAG, "Setting turbo");
 
@@ -1315,8 +1305,11 @@ void GreeACCNT::on_turbo_change(bool turbo)
 
 void GreeACCNT::on_ifeel_change(bool ifeel)
 {
-    if (this->state_ != ACState::Ready)
+    if (!this->is_ready_for_control_())
+    {
+        ESP_LOGD(TAG, "Ignoring control request before initial unit report");
         return;
+    }
 
     ESP_LOGD(TAG, "Setting ifeel to %s", ifeel ? "ON" : "OFF");
 
@@ -1327,7 +1320,7 @@ void GreeACCNT::on_ifeel_change(bool ifeel)
 
 void GreeACCNT::on_ifeel_temperature_change(uint8_t temperature)
 {
-    if (this->state_ != ACState::Ready || !this->ifeel_state_)
+    if (!this->is_ready_for_control_() || !this->ifeel_state_)
         return;
 
     ESP_LOGD(TAG, "Queueing I-Feel temperature update: %u °C", temperature);
@@ -1336,8 +1329,11 @@ void GreeACCNT::on_ifeel_temperature_change(uint8_t temperature)
 
 void GreeACCNT::on_quiet_change(QuietMode quiet)
 {
-    if (this->state_ != ACState::Ready)
+    if (!this->is_ready_for_control_())
+    {
+        ESP_LOGD(TAG, "Ignoring control request before initial unit report");
         return;
+    }
 
     ESP_LOGD(TAG, "Setting quiet mode");
 

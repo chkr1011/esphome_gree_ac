@@ -11,12 +11,10 @@ namespace gree_ac {
 static const char *const TAG = "gree_ac";
 
 const char *const GreeAC::VERSION = "0.0.1";
-const uint16_t GreeAC::READ_TIMEOUT = 100;
 const uint8_t GreeAC::MIN_TEMPERATURE = 16;
 const uint8_t GreeAC::MAX_TEMPERATURE = 30;
 const float GreeAC::TEMPERATURE_STEP = 1.0f;
 const float GreeAC::CURRENT_TEMPERATURE_STEP = 0.5f;
-const float GreeAC::TEMPERATURE_TOLERANCE = 2;
 const uint8_t GreeAC::TEMPERATURE_THRESHOLD = 100;
 const uint8_t GreeAC::DATA_MAX = sizeof(SerialProcess_t::data);
 
@@ -44,7 +42,6 @@ void GreeAC::setup()
     this->set_supported_custom_fan_modes({fan_modes::FAN_MIN, fan_modes::FAN_MAX});
 
   // Initialize times
-    this->init_time_ = millis();
     this->last_packet_sent_ = millis();
     this->light_mode_ = LightMode::Auto;
     this->light_state_ = false;
@@ -72,7 +69,6 @@ void GreeAC::setup()
     }
 
     this->serialProcess_.state = STATE_WAIT_SYNC;
-    this->serialProcess_.last_byte_time = millis();
     this->serialProcess_.size = 0;
 
     ESP_LOGI(TAG, "Gree AC component v%s starting...", VERSION);
@@ -96,8 +92,6 @@ void GreeAC::loop()
     if (!this->read_byte(&c)) {
       break;
     }
-    uint32_t now = millis();
-    this->serialProcess_.last_byte_time = now;
 
     this->serialProcess_.data[this->serialProcess_.size++] = c;
     size_t s = this->serialProcess_.size;
@@ -411,25 +405,6 @@ bool GreeAC::update_quiet(QuietMode quiet)
         }
     }
     return true;
-}
-
-climate::ClimateAction GreeAC::determine_action()
-{
-    if (this->mode == climate::CLIMATE_MODE_OFF) {
-        return climate::CLIMATE_ACTION_OFF;
-    } else if (this->mode == climate::CLIMATE_MODE_FAN_ONLY) {
-        return climate::CLIMATE_ACTION_FAN;
-    } else if (this->mode == climate::CLIMATE_MODE_DRY) {
-        return climate::CLIMATE_ACTION_DRYING;
-    } else if ((this->mode == climate::CLIMATE_MODE_COOL || this->mode == climate::CLIMATE_MODE_HEAT_COOL) &&
-                this->current_temperature + TEMPERATURE_TOLERANCE >= this->target_temperature) {
-        return climate::CLIMATE_ACTION_COOLING;
-    } else if ((this->mode == climate::CLIMATE_MODE_HEAT || this->mode == climate::CLIMATE_MODE_HEAT_COOL) &&
-                this->current_temperature - TEMPERATURE_TOLERANCE <= this->target_temperature) {
-        return climate::CLIMATE_ACTION_HEATING;
-    } else {
-        return climate::CLIMATE_ACTION_IDLE;
-    }
 }
 
 /*
